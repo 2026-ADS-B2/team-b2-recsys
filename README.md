@@ -131,7 +131,7 @@ for everyone" with recommendations based on the movies a viewer rated.
 
 Parameters live in `params.yaml` under `knn`. The defaults (`k_neighbors: 50`, `min_item_ratings: 5`,
 `shrinkage: 25`) were picked on the validation partition: precision@10 ≈ 0.060 there, vs ≈ 0.045 for
-"most-rated movies the user has not seen". The final evaluation on test is T4.
+"most-rated movies the user has not seen". Results on test: see "Evaluation on test" below.
 
 ```bash
 dvc repro train_knn                               # trains, logs a run "item-knn" to MLflow experiment recsys
@@ -179,6 +179,33 @@ model.predict(session)   # -> Toy Story 2, Ghostbusters, Aladdin, ... (no 1, 260
 ```
 
 The current `/recommend?user_id=...&n=...` endpoint keeps working with this model (user mode).
+
+### Evaluation on test
+
+DVC stage `evaluate` (`src/models/evaluate.py`) scores the kNN from `reports/knn_run.json` on the test partition:
+
+```bash
+dvc repro evaluate          # or the whole pipeline: dvc repro
+dvc metrics show            # reports/metrics.json
+```
+
+- For every test user, the model gets all their ratings from before the test period (train + validation)
+  and returns its top 10, without the movies they already rated.
+- `precision_at_10`: share of the 10 recommendations the user actually rated in test, averaged over users.
+- `recall_at_10`: share of the user's test movies that appear in their top 10, averaged over users.
+- `baseline_precision_at_10`: the Sprint 1 popularity list, rebuilt from `train.parquet`, scored the same way.
+
+| Model | precision@10 | recall@10 |
+|---|---|---|
+| Popularity baseline (Sprint 1) | 0.0305 | — |
+| Item-based kNN | **0.0959** | 0.0552 |
+
+610 test users, 19,940 test ratings. With train-only history (no validation ratings) the kNN gets 0.0795.
+
+The metrics are also logged to the kNN's MLflow run, together with tags `eval.*` recording the model URI,
+the split parameters and the md5 of the train/val/test files, and the file `evaluation/test_metrics.json`.
+The run in `reports/knn_run.json` only exists in the MLflow store where it was trained: on another machine,
+run `dvc repro -f train_knn` before `dvc repro evaluate`.
 
 ## How to start MLflow
 
