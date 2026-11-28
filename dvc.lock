@@ -157,3 +157,30 @@ stages:
       hash: md5
       md5: 920a4b15ab74ce3a954e3b7e4d83f181
       size: 578721
+  train_knn:
+    cmd: python src/models/train_knn.py
+    deps:
+    - path: data/processed/movies.parquet
+      hash: md5
+      md5: d56dc27de2538a9ce9f89acc595b724f
+      size: 257452
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: b5e6f1a9040694c3f8fe6174d2868878
+      size: 706434
+    - path: src/models/train_knn.py
+      hash: md5
+      md5: 1b279dd840feb66babc42f648288d900
+      size: 9421
+    params:
+      params.yaml:
+        knn:
+          n: 10
+          k_neighbors: 50
+          min_item_ratings: 5
+          shrinkage: 25
+    outs:
+    - path: reports/knn_run.json
+      hash: md5
+      md5: bfe7f5093951b107e95a9d8718207fed
+      size: 140
