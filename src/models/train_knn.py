@@ -11,7 +11,7 @@
 4. Movies the user already rated are excluded; the rest are ordered by score. If fewer than `n`
    movies get a positive score, the list is filled with the most-rated movies (source "popular").
 
-See README -> "Item-based kNN model" for the input/output contract.
+The input/output contract is in the ItemKNNModel docstring.
 """
 import json
 import os
@@ -67,7 +67,27 @@ def item_neighbors(train: pd.DataFrame, min_item_ratings: int, k_neighbors: int,
 
 
 class ItemKNNModel(mlflow.pyfunc.PythonModel):
-    """Item-based kNN recommender. See README -> "Item-based kNN model" for the contract."""
+    """Item-based kNN recommender.
+
+    Load: mlflow.pyfunc.load_model("models:/movie-recommender@champion")  (or runs:/<run_id>/model)
+
+    Input: a DataFrame in one of two modes, chosen by the presence of a `movie_id` column.
+    - ratings mode: one row per rated movie: movie_id (int), rating (0.5-5, int or float),
+      optional n (int, default 10), optional user_id (int, default 0). Rows with the same
+      user_id are one viewer. Use it for ratings from an app session.
+    - user mode: one row per user: user_id (int), optional n. Uses the user's training
+      ratings (this is what /recommend?user_id=...&n=... sends).
+
+    Output: one row per recommendation, best first, with columns
+    - user_id (int): from the input (0 if not given)
+    - rank (int): 1 = best
+    - movie_id (int): never one of the rated movies
+    - title (str): from movies.parquet
+    - score (float): higher is better, only comparable within one request; 0.0 for fallback movies
+    - source (str): "knn" = personalised, "popular" = fallback when there is not enough signal
+
+    Example: predict(pd.DataFrame({"movie_id": [1, 260, 2571], "rating": [5, 4.5, 2], "n": 10}))
+    """
 
     def __init__(self, items, neighbors, sims, global_mean, popular, titles, user_history, default_n):
         self.items = items                  # movie ids with neighbours

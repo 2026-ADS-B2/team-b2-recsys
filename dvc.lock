@@ -192,8 +192,8 @@ stages:
       size: 706434
     - path: src/models/train_knn.py
       hash: md5
-      md5: 1b279dd840feb66babc42f648288d900
-      size: 9421
+      md5: a4435a4d701a48c8220de35ec5dc7d86
+      size: 10488
     params:
       params.yaml:
         knn:
