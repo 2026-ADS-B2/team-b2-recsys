@@ -150,10 +150,10 @@ stages:
       size: 197979
     - path: src/data/catalog.py
       hash: md5
-      md5: d5d789df06faa66588cd843cda4ff25d
-      size: 3449
+      md5: 07d006c22bac16f4772819ff9981ad2c
+      size: 3932
     outs:
     - path: data/processed/catalog.parquet
       hash: md5
-      md5: ce29aeecc1333d37212b038de4de56eb
-      size: 879709
+      md5: 7f2c091465b7c6a43b4939ce83b8d95d
+      size: 572811

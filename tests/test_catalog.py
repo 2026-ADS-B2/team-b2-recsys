@@ -1,7 +1,8 @@
 """Unit tests for the Sprint 2 T7 movie catalog."""
 import pandas as pd
 
-from src.data.catalog import PLACEHOLDER_IMAGE, build_catalog
+from src.data import enrich_catalog_posters
+from src.data.catalog import PLACEHOLDER_IMAGE, build_catalog, load_catalog
 
 
 def make_inputs():
@@ -48,3 +49,40 @@ def test_every_movie_has_the_fields_for_a_card():
         assert catalog[column].notna().all()
     assert (catalog["image_url"] == PLACEHOLDER_IMAGE).all()
     assert catalog["movie_id"].is_unique
+
+
+def test_load_catalog_merges_separate_poster_urls(tmp_path):
+    catalog = build_catalog(*make_inputs())
+    catalog_path = tmp_path / "catalog.parquet"
+    posters_path = tmp_path / "movie_posters.parquet"
+    catalog.to_parquet(catalog_path, index=False)
+    pd.DataFrame(
+        {
+            "movie_id": [2],
+            "image_url": ["https://image.example/jumanji.jpg"],
+        }
+    ).to_parquet(posters_path, index=False)
+
+    loaded = load_catalog(catalog_path, posters_path).set_index("movie_id")
+
+    assert loaded.loc[2, "image_url"] == "https://image.example/jumanji.jpg"
+    assert loaded.loc[1, "image_url"] == PLACEHOLDER_IMAGE
+    assert loaded.loc[3, "image_url"] == PLACEHOLDER_IMAGE
+
+
+def test_save_posters_does_not_modify_catalog(tmp_path, monkeypatch):
+    catalog = build_catalog(*make_inputs())
+    original_catalog = catalog.copy(deep=True)
+    posters_path = tmp_path / "movie_posters.parquet"
+    monkeypatch.setattr(enrich_catalog_posters, "POSTERS_PATH", posters_path)
+
+    enrich_catalog_posters.save_posters(
+        catalog,
+        {2: "https://image.example/jumanji.jpg"},
+    )
+
+    saved_posters = pd.read_parquet(posters_path)
+    assert saved_posters.to_dict("records") == [
+        {"movie_id": 2, "image_url": "https://image.example/jumanji.jpg"}
+    ]
+    pd.testing.assert_frame_equal(catalog, original_catalog)

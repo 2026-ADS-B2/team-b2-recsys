@@ -158,25 +158,50 @@ import mlflow
 model = mlflow.pyfunc.load_model("models:/movie-recommender@champion")
 ```
 
-## How to run the movie app
+## Open the apps
 
-The movie recommendation app first tries to get recommendations from the API at `http://localhost:8000/recommend`.
-
-If the API is unavailable or takes longer than 3 seconds to respond, the app displays popular movies using the mock data stored in `app/mock_response.json`.
-
-To launch the app, run the following command from the repository root:
+From the repository root, activate the virtual environment and pull the project data:
 
 ```bash
+source .venv/bin/activate
+dvc pull
+```
+
+The movie app currently lets you browse the MovieLens catalog, search by title, filter by genre and page through popular movies. The recommendation controls are temporarily disabled and are planned to return in T11. You do not need to start MLflow or the API to use the movie app.
+
+Poster URLs are stored in the separate DVC-tracked file `data/processed/movie_posters.parquet`. Rebuilding the catalog does not overwrite this file.
+
+### Movie browser
+
+```bash
+source .venv/bin/activate
 streamlit run app/movie_app.py --server.port 8502
 ```
 
-Open http://localhost:8502 in your browser.
+Open [http://localhost:8502](http://localhost:8502).
 
-Enter a user ID and click **Recommend** to see the recommended movies and their scores.
+### Data dashboard
 
-## How to run the project
+The dashboard uses `reports/quality.json`. If that file is missing after `dvc pull`, create it from the downloaded data:
 
-Follow these steps from the repository root.
+```bash
+dvc repro quality
+```
+
+In a second terminal, from the repository root, run:
+
+```bash
+source .venv/bin/activate
+streamlit run app/dashboard.py --server.port 8501
+```
+
+Open [http://localhost:8501](http://localhost:8501).
+
+To fetch posters for newly added movies, add your TMDb read token to the ignored local file `.streamlit/secrets.toml` as `TMDB_READ_ACCESS_TOKEN = "..."`, then run `python src/data/enrich_catalog_posters.py` and `dvc add data/processed/movie_posters.parquet`. Push the data with `dvc push` and commit the updated `data/processed/movie_posters.parquet.dvc` pointer so teammates can pull it. Never commit the secrets file.
+
+## Optional: run the model and API services
+
+These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.
 
 ### 1. Install dependencies
 
@@ -250,14 +275,12 @@ The API should be available at `http://localhost:8000`.
 
 ### 7. Start the Streamlit apps
 
-Open a new terminal, activate the virtual environment and start the movie recommendation app:
+If you are following the full backend workflow, open a new terminal, activate the virtual environment and start the movie browser:
 
 ```bash
 source .venv/bin/activate
 streamlit run app/movie_app.py --server.port 8502
 ```
-
-Open http://localhost:8502 to use the movie recommender.
 
 ### Data quality dashboard
 
@@ -292,14 +315,14 @@ python -m pytest -q
 
 
 
-**Important:** MLflow and the API need to keep running in their own terminals while you use the app. The movie app can still display mock recommendations if the API isn't available.
+**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. User-ID recommendations are temporarily disabled pending T11.
 
 
 ## Demo
 
 The step-by-step demo script for the sprint review is in [`docs/demo.md`](docs/demo.md).
 
-Quick order: `dvc repro` → MLflow (5000) → `register.py` → API (8000) → movie app (8502) → dashboard (8501).
-Note: the baseline model recommends the same most popular movies to every user; personalised models come in Sprint 2.
+Quick order for the current app demo: `dvc pull` → movie app (8502) → dashboard (8501).
+The movie app currently demonstrates catalog browsing; recommendation functionality is planned to return in T11.
 
  

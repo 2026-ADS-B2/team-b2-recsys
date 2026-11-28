@@ -16,6 +16,7 @@ import pandas as pd
 PROCESSED = Path("data/processed")
 RAW = Path("data/raw")
 CATALOG_PATH = PROCESSED / "catalog.parquet"
+POSTERS_PATH = PROCESSED / "movie_posters.parquet"
 
 # MovieLens has no posters: every card gets the same placeholder image (easy to swap later)
 PLACEHOLDER_IMAGE = "https://placehold.co/300x450?text=No+poster"
@@ -64,9 +65,22 @@ def build_catalog(movies: pd.DataFrame, ratings: pd.DataFrame, links: pd.DataFra
     return catalog[CATALOG_COLUMNS]
 
 
-def load_catalog(path: Path = CATALOG_PATH) -> pd.DataFrame:
-    """For the app/API: the catalog in popularity order (rank 1 = most popular)."""
-    return pd.read_parquet(path).sort_values("popularity_rank").reset_index(drop=True)
+def load_catalog(
+    path: Path = CATALOG_PATH,
+    posters_path: Path = POSTERS_PATH,
+) -> pd.DataFrame:
+    """Load the popularity-ordered catalog with separately stored poster URLs."""
+    catalog = pd.read_parquet(path)
+    if posters_path.exists():
+        posters = pd.read_parquet(posters_path)[["movie_id", "image_url"]]
+        catalog = catalog.drop(columns="image_url").merge(
+            posters.drop_duplicates("movie_id", keep="last"),
+            on="movie_id",
+            how="left",
+        )
+        catalog["image_url"] = catalog["image_url"].fillna(PLACEHOLDER_IMAGE)
+
+    return catalog.sort_values("popularity_rank").reset_index(drop=True)
 
 
 def main() -> None:
