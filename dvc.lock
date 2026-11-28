@@ -78,25 +78,47 @@ stages:
       md5: c0744c2ffa46e074f055a39b100e9278
       size: 139
   evaluate:
-    cmd: python src/models/evaluate.py
+    cmd: python -m src.models.evaluate
     deps:
+    - path: data/processed/movies.parquet
+      hash: md5
+      md5: d56dc27de2538a9ce9f89acc595b724f
+      size: 257452
     - path: data/processed/test.parquet
       hash: md5
       md5: b5e9a2e19d601e47e2ea34d5920ee3a8
       size: 235574
-    - path: reports/run.json
+    - path: data/processed/train.parquet
       hash: md5
-      md5: c0744c2ffa46e074f055a39b100e9278
-      size: 139
+      md5: b5e6f1a9040694c3f8fe6174d2868878
+      size: 706434
+    - path: data/processed/val.parquet
+      hash: md5
+      md5: 0fe24707e7fbf9390a9573bd85566fe3
+      size: 121308
+    - path: reports/knn_run.json
+      hash: md5
+      md5: bfe7f5093951b107e95a9d8718207fed
+      size: 140
     - path: src/models/evaluate.py
       hash: md5
-      md5: a1e9381b7ea6c96326c5bf3ac6fe9f14
-      size: 1735
+      md5: c57c324661d59d256c7c001700903edb
+      size: 5289
+    - path: src/models/train.py
+      hash: md5
+      md5: d121c8eec101ebd33deb33a3a3e2e401
+      size: 4039
+    params:
+      params.yaml:
+        split:
+          test_size: 0.2
+          val_size: 0.1
+        train.min_ratings: 50
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 20a053825e647f632fc04bcc00e3f9dc
-      size: 31
+      md5: 865bc3c59e760e186f37a1a10016b729
+      size: 142
   quality:
     cmd: python src/data/quality.py
     deps:
@@ -170,8 +192,8 @@ stages:
       size: 706434
     - path: src/models/train_knn.py
       hash: md5
-      md5: 1b279dd840feb66babc42f648288d900
-      size: 9421
+      md5: a4435a4d701a48c8220de35ec5dc7d86
+      size: 10488
     params:
       params.yaml:
         knn:
