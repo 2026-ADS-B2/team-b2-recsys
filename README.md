@@ -167,9 +167,8 @@ source .venv/bin/activate
 dvc pull
 ```
 
-The movie app currently lets you browse the MovieLens catalog, search by title, filter by genre and page through popular movies. The recommendation controls are temporarily disabled and are planned to return in T11. You do not need to start MLflow or the API to use the movie app.
+The movie app lets you browse the MovieLens catalog, search by title, filter by genre, and page through popular movies. Each movie card has an editable 1–5 star rating. Ratings stay in the current Streamlit session while navigating pages; refreshing the browser starts a new session and clears them. The app collects rated movies in a ratings_payload list such as [{"movie_id": 1, "rating": 4}]. Each entry has an integer movie_id and an integer rating from 1 to 5; only rated movies are included, across all pages. This payload is collected in the app and is available to the recommendation flow but is not yet used by it. Recommendation controls are disabled for now. You don’t need MLflow or the API to browse movies.
 
-Poster URLs are stored in the separate DVC-tracked file `data/processed/movie_posters.parquet`. Rebuilding the catalog does not overwrite this file.
 
 ### Movie browser
 
@@ -197,7 +196,6 @@ streamlit run app/dashboard.py --server.port 8501
 
 Open [http://localhost:8501](http://localhost:8501).
 
-To fetch posters for newly added movies, add your TMDb read token to the ignored local file `.streamlit/secrets.toml` as `TMDB_READ_ACCESS_TOKEN = "..."`, then run `python src/data/enrich_catalog_posters.py` and `dvc add data/processed/movie_posters.parquet`. Push the data with `dvc push` and commit the updated `data/processed/movie_posters.parquet.dvc` pointer so teammates can pull it. Never commit the secrets file.
 
 ## Optional: run the model and API services
 
@@ -315,14 +313,6 @@ python -m pytest -q
 
 
 
-**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. User-ID recommendations are temporarily disabled pending T11.
+**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. Recommendations are temporarily disabled pending T11.
 
 
-## Demo
-
-The step-by-step demo script for the sprint review is in [`docs/demo.md`](docs/demo.md).
-
-Quick order for the current app demo: `dvc pull` → movie app (8502) → dashboard (8501).
-The movie app currently demonstrates catalog browsing; recommendation functionality is planned to return in T11.
-
- 

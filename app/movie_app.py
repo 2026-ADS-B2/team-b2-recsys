@@ -25,6 +25,9 @@ def get_catalog():
 
 catalog = get_catalog()
 
+if "movie_ratings" not in st.session_state:
+    st.session_state.movie_ratings = {}
+
 # App title
 st.title("Movie Recommender 🎬")
 st.write("Find your next watch!")
@@ -96,7 +99,7 @@ else:
 
         for column, (_, movie) in zip(card_columns, movie_rows):
             with column.container(border=True):
-                st.image(movie["image_url"], use_container_width=True)
+                st.image(movie["image_url"], width='stretch')
                 st.markdown(f"**{movie['title']}**")
 
                 if movie["n_ratings"] > 0:
@@ -104,16 +107,30 @@ else:
                 else:
                     st.write("No ratings yet")
 
-                st.select_slider(
-                    "Your rating",
-                    options=[0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0],
-                    value=3.0,
-                    key=f"rating_{movie['movie_id']}",
-                )
+                movie_id = int(movie["movie_id"])
+                rating_key = f"rating_{movie_id}"
+
+                if (
+                    movie_id in st.session_state.movie_ratings
+                    and rating_key not in st.session_state
+                ):
+                    st.session_state[rating_key] = (
+                        st.session_state.movie_ratings[movie_id] - 1
+                    )
+
+                rating = st.feedback("stars", key=rating_key)
+
+                if rating is not None:
+                    st.session_state.movie_ratings[movie_id] = rating + 1
 
                 imdb_url = movie["imdb_url"]
                 if isinstance(imdb_url, str) and imdb_url:
                     st.link_button("View on IMDb", imdb_url)
+
+ratings_payload = [
+    {"movie_id": movie_id, "rating": rating}
+    for movie_id, rating in sorted(st.session_state.movie_ratings.items())
+]
 
 _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
 
