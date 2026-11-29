@@ -172,13 +172,13 @@ stages:
       size: 197979
     - path: src/data/catalog.py
       hash: md5
-      md5: d5d789df06faa66588cd843cda4ff25d
-      size: 3449
+      md5: 07d006c22bac16f4772819ff9981ad2c
+      size: 3932
     outs:
     - path: data/processed/catalog.parquet
       hash: md5
-      md5: 920a4b15ab74ce3a954e3b7e4d83f181
-      size: 578721
+      md5: 7f2c091465b7c6a43b4939ce83b8d95d
+      size: 572811
   train_knn:
     cmd: python src/models/train_knn.py
     deps:
