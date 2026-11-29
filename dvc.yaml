@@ -33,12 +33,30 @@ stages:
     outs:
       - reports/run.json:
           cache: false
+  train_knn:
+    cmd: python src/models/train_knn.py
+    deps:
+      - src/models/train_knn.py
+      - data/processed/train.parquet
+      - data/processed/movies.parquet
+    params:
+      - knn
+    outs:
+      - reports/knn_run.json:
+          cache: false
   evaluate:
-    cmd: python src/models/evaluate.py
+    cmd: python -m src.models.evaluate
     deps:
       - src/models/evaluate.py
-      - reports/run.json
+      - src/models/train.py
+      - reports/knn_run.json
+      - data/processed/train.parquet
+      - data/processed/val.parquet
       - data/processed/test.parquet
+      - data/processed/movies.parquet
+    params:
+      - split
+      - train.min_ratings
     metrics:
       - reports/metrics.json:
           cache: false

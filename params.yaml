@@ -10,3 +10,8 @@ quality:
   rating_min: 0.5
   rating_max: 5.0
   earliest_timestamp: "1995-01-01"
+knn:
+  n: 10                  # default number of recommendations
+  k_neighbors: 50        # neighbours kept per movie
+  min_item_ratings: 5    # movies with fewer training ratings get no neighbours and are not recommended by kNN
+  shrinkage: 25          # shrink similarities based on few common users: sim * common / (common + shrinkage)
