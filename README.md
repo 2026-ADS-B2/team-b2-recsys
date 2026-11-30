@@ -181,13 +181,16 @@ Open [http://localhost:8502](http://localhost:8502).
 
 ### Data dashboard
 
-The dashboard uses `reports/quality.json`. If that file is missing after `dvc pull`, create it from the downloaded data:
+The Streamlit data dashboard provides an overview of the MovieLens dataset and its data quality.
+
+Before starting the dashboard, make sure the data has been downloaded and the quality report has been generated:
 
 ```bash
+dvc pull
 dvc repro quality
 ```
 
-In a second terminal, from the repository root, run:
+Start the dashboard from the repository root:
 
 ```bash
 source .venv/bin/activate
@@ -195,6 +198,19 @@ streamlit run app/dashboard.py --server.port 8501
 ```
 
 Open [http://localhost:8501](http://localhost:8501).
+
+The dashboard includes the following sections:
+
+- **Dataset overview:** number of ratings, users and movies, average rating, dataset sparsity and rating date range.
+- **Data splits:** sizes and proportions of the training, validation and test sets, with rating statistics for each split.
+- **Rating analysis:** rating counts and percentages, yearly rating trends and user activity.
+- **Movie popularity:** most-rated movies, rating-count groups and the cumulative rating share across the movie catalog (long-tail analysis).
+- **Genre analysis:** rating counts and average ratings by genre.
+- **Data validation:** validation summary, individual quality checks and details of any failed checks.
+
+The dashboard uses `reports/quality.json` for dataset statistics and quality checks, `reports/split_sizes.json` for split information, and the processed MovieLens data for the remaining analyses.
+
+The dashboard can be run independently of MLflow and the API.
 
 
 ## Optional: run the model and API services
@@ -282,22 +298,15 @@ streamlit run app/movie_app.py --server.port 8502
 
 ### Data quality dashboard
 
-The data dashboard displays key dataset statistics, the rating distribution, the most popular genres and data quality checks.
-
-Make sure the data has been downloaded and the quality report has been generated with:
-
-```bash
-dvc pull
-dvc repro quality
-```
-
-Start the dashboard from the repository root:
+To start the data dashboard, run the following command from the repository root:
 
 ```bash
 streamlit run app/dashboard.py --server.port 8501
 ```
 
-Open http://localhost:8501 in your browser.
+Open [http://localhost:8501](http://localhost:8501) in your browser.
+
+For a description of the dashboard features and its data requirements, see [Data dashboard](#data-dashboard) in the **Open the apps** section.
 
 ### Continuous Integration 
 
