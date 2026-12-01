@@ -77,11 +77,21 @@ def bar_chart(
     x_type="O",
     height=300,
 ):
+    axis = alt.Axis(
+        labelAngle=-35 if x_type == "O" else 0,
+    )
+
+    if x_type == "Q":
+        axis = alt.Axis(
+            labelAngle=0,
+            format="d",
+        )
+
     x_encoding = alt.X(
         f"{x}:{x_type}",
         title=x_title or x,
         sort=sort,
-        axis=alt.Axis(labelAngle=-35 if x_type == "O" else 0),
+        axis=axis,
     )
     chart = (
         alt.Chart(data)
@@ -205,9 +215,14 @@ if split_files_available:
     split_distribution = pd.DataFrame(split_distribution_rows)
     split_chart = (
         alt.Chart(split_distribution)
-        .mark_line(point=True)
+        .mark_bar()
         .encode(
-            x=alt.X("Rating:O", title="Rating", sort=sorted(split_distribution["Rating"].unique())),
+            x=alt.X(
+                "Rating:O",
+                title="Rating",
+                sort=sorted(split_distribution["Rating"].unique()),
+            ),
+            xOffset=alt.XOffset("Split:N"),
             y=alt.Y(
                 "Share:Q",
                 title="Share of ratings",
