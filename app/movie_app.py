@@ -1,22 +1,19 @@
-import json
 import sys
 from pathlib import Path
 
-#import requests
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.recommendations import (
+    N_RECOMMENDATIONS,
+    RecommendationError,
+    fetch_recommendations,
+    popular_fallback,
+)
 from src.data.catalog import load_catalog
 
 st.set_page_config(page_title="Movie Recommender", layout="wide")
-
-# API and mock data
-API_URL = "http://localhost:8000/recommend"
-MOCK_FILE = Path(__file__).parent / "mock_response.json"
-
-with open(MOCK_FILE, "r", encoding="utf-8") as file:
-    mock_response = json.load(file)
 
 @st.cache_data
 def get_catalog():
@@ -32,6 +29,9 @@ if "movie_ratings" not in st.session_state:
 st.title("Movie Recommender 🎬")
 st.write("Find your next watch!")
 
+
+# Filled at the end of the script, once this run's ratings are known
+recommendations_area = st.container()
 
 st.subheader("Browse movies")
 
@@ -151,33 +151,57 @@ if next_col.button(
     st.rerun()
 
 
-# User input (commented out since we're not using it for now)
-# user_id = st.number_input(
-#     "Enter your user ID:",
-#     min_value=1,
-#     step=1
-# )
+# Recommendations
+ratings_count = len(ratings_payload)
 
-# # Recommend button
-# if st.button("Recommend"):
-#     try:
-#         response = requests.get(
-#             API_URL,
-#             params={"user_id": int(user_id), "n": 10},
-#             timeout=3
-#         )
-#         response.raise_for_status()
+with st.sidebar:
+    st.header("Your recommendations")
+    st.write(f"Movies rated: **{ratings_count}**")
+    if ratings_count == 0:
+        st.caption("Rate at least one movie with the stars to get recommendations.")
+    recommend_clicked = st.button(
+        "Recommend",
+        type="primary",
+        disabled=ratings_count == 0,
+        width="stretch",
+    )
 
-#         recommendations = response.json()["items"]
-#         st.subheader(f"Recommended movies for user {user_id}")
+if recommend_clicked and ratings_payload:
+    try:
+        with st.spinner("Finding movies you might like..."):
+            items = fetch_recommendations(ratings_payload, n=N_RECOMMENDATIONS)
+        st.session_state.recommendations = {"items": items, "fallback": False}
+    except RecommendationError:
+        items = popular_fallback(
+            catalog, [rating["movie_id"] for rating in ratings_payload], n=N_RECOMMENDATIONS
+        )
+        st.session_state.recommendations = {"items": items, "fallback": True}
 
-#     except (requests.RequestException, ValueError, KeyError):
-#         recommendations = mock_response["items"]
-#         st.info(
-#             "The recommendation service is currently unavailable. "
-#             "Here are some popular movies!"
-#         )
-#         st.subheader("Popular now")
+result = st.session_state.get("recommendations")
 
-#     for movie in recommendations:
-#         st.write(f"**{movie['title']}** — Score: {movie['score']:.2f}")
+if result:
+    catalog_by_id = catalog.set_index("movie_id")
+
+    with recommendations_area:
+        if result["fallback"]:
+            st.warning(
+                "The recommendation service is currently unavailable, so these are not "
+                "personalised. Here are some popular movies you have not rated yet."
+            )
+            st.subheader("Popular now")
+        else:
+            st.subheader("Recommended for you")
+
+        for row_start in range(0, len(result["items"]), 5):
+            card_columns = st.columns(5)
+            for column, item in zip(card_columns, result["items"][row_start : row_start + 5]):
+                with column.container(border=True):
+                    movie_id = item["movie_id"]
+                    if movie_id in catalog_by_id.index:
+                        st.image(catalog_by_id.at[movie_id, "image_url"], width="stretch")
+                    st.markdown(f"**{item['title']}**")
+                    if item.get("source") == "popular":
+                        st.caption("Popular pick")
+                    elif "score" in item:
+                        st.caption(f"Match score: {item['score']:.2f}")
+        st.divider()
