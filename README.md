@@ -138,16 +138,18 @@ and `register.py` fails with `Run with id=... not found`. To build everything fr
 ./scripts/train_and_register.sh
 ```
 
-It runs `dvc pull` → `dvc repro -f` (forces all stages, including training) → `python src/models/register.py`.
-Then start MLflow (see above) and check **Models → movie-recommender** has the alias `champion`.
+It runs `dvc pull` → `dvc repro -f` (forces all stages, including training) → `python src/models/register.py reports/knn_run.json`.
+Then start MLflow (see above) and check **Model registry → movie-recommender**: the alias `champion` must be on the **item-kNN** version (logged from `train_knn.py`), not on the popularity baseline.
 
 ### Register the model as @champion
 
-After `dvc repro`, register the model from the latest run (`reports/run.json`):
+After `dvc repro`, register the **item-kNN** model (the one the API uses since Sprint 2):
 
 ```
-python src/models/register.py
+python src/models/register.py reports/knn_run.json
 ```
+
+> Without an argument, `register.py` registers `reports/run.json`, which is the **popularity baseline**. The API would still start, but every user would get the same popular movies.
 
 This creates a new version of `movie-recommender` (version 1 the first time) and sets the alias `champion` on it.
 Running it again for the same run does not create a duplicate version.
@@ -167,7 +169,7 @@ source .venv/bin/activate
 dvc pull
 ```
 
-The movie app lets you browse the MovieLens catalog, search by title, filter by genre, and page through popular movies. Each movie card has an editable 1–5 star rating. Ratings stay in the current Streamlit session while navigating pages; refreshing the browser starts a new session and clears them. The app collects rated movies in a ratings_payload list such as [{"movie_id": 1, "rating": 4}]. Each entry has an integer movie_id and an integer rating from 1 to 5; only rated movies are included, across all pages. This payload is collected in the app and is available to the recommendation flow but is not yet used by it. Recommendation controls are disabled for now. You don’t need MLflow or the API to browse movies.
+The movie app lets you browse the MovieLens catalog, search by title, filter by genre, and page through popular movies. Each movie card has an editable 1–5 star rating. Ratings stay in the current Streamlit session while navigating pages; refreshing the browser starts a new session and clears them. The app collects rated movies in a ratings_payload list such as [{"movie_id": 1, "rating": 4}]. Each entry has an integer movie_id and an integer rating from 1 to 5; only rated movies are included, across all pages. When at least one movie is rated, **Recommend** sends these ratings to the API (`POST /recommend`) and shows personalised recommendations from the item-kNN model; rated movies are never recommended. If the API is not running, the app shows a message and popular movies as a fallback. You don’t need MLflow or the API to browse movies.
 
 
 ### Movie browser
@@ -265,10 +267,10 @@ Open a new terminal, activate the virtual environment and run:
 
 ```bash
 source .venv/bin/activate
-python src/models/register.py
+python src/models/register.py reports/knn_run.json
 ```
 
-This registers the trained model as `movie-recommender` and assigns it the `champion` alias.
+This registers the item-kNN model as `movie-recommender` and assigns it the `champion` alias.
 
 ### 6. Start the API
 
@@ -322,6 +324,6 @@ python -m pytest -q
 
 
 
-**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. Recommendations are temporarily disabled pending T11.
+**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. To get recommendations in the movie app, the API must be running (step 6).
 
 
