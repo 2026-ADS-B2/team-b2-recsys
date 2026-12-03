@@ -11,7 +11,7 @@
 | `app/` | Streamlit apps (movie app, data dashboard) |
 | `docs/` | Architecture and task documentation |
 | `tests/` | Unit tests |
-| `reports/` | Generated reports (quality.json, metrics.json) |
+| `reports/` | Generated reports (quality.json, metrics.json, split_sizes.json) |
 
 ## Setup
 
@@ -53,6 +53,25 @@ dvc pull
 
 > `--local` saves your credentials in `.dvc/config.local`, which is not committed to Git. Never commit your token.
 
+## Train / validation / test split
+
+The `split` stage (`src/data/split.py`) splits ratings **per user, by time**:
+
+| Partition | File | Share | What it is |
+|---|---|---|---|
+| train | `data/processed/train.parquet` | ~70% | each user's earliest ratings, used for training |
+| validation | `data/processed/val.parquet` | ~10% | the ratings just before test, used to tune models (e.g. k in kNN) |
+| test | `data/processed/test.parquet` | ~20% | each user's latest ratings, used only for the final evaluation |
+
+- Shares are set in `params.yaml` (`split.test_size`, `split.val_size`).
+- The test partition is identical to Sprint 1, so new models can be compared with the baseline.
+- Every user keeps at least one rating in train.
+- Partition sizes (rows, users, movies, share, date range) are written to `reports/split_sizes.json`.
+
+```bash
+dvc repro split
+```
+
 ## Data quality report 
 
 The data quality report is generated from the processed Parquet files and saved to `reports/quality.json`.
@@ -71,6 +90,28 @@ The report includes:
 - Rating distribution.
 
 The quality report is integrated into the DVC pipeline as the `quality` stage.
+
+
+### Validation checks
+
+The report also contains named validation checks in `checks`, and a summary in `summary`:
+
+| Check | Passes when |
+|---|---|
+| `nonempty_data` | ratings and movies both have rows |
+| `required_columns` | ratings have `user_id, movie_id, rating, timestamp`; movies have `movie_id, title, year, genres` |
+| `no_nulls` | no missing values in required columns (`year` may be missing, it is reported for information) |
+| `valid_half_step_ratings` | every rating is between 0.5 and 5.0 in steps of 0.5 |
+| `known_movie_ids` | every rated movie exists in the movie metadata |
+| `unique_user_movie_ratings` | each user rated each movie at most once |
+| `valid_timestamps` | timestamps are valid dates between 1995-01-01 and today |
+| `min_ratings_per_user` | every user has at least `quality.min_ratings_per_user` ratings (20) |
+| `min_ratings_per_movie` | every rated movie has at least `quality.min_ratings_per_movie` ratings (1) |
+
+Each check has the form `{"passed": true/false, "details": {...}}`; `details` explains a failure
+(counts and examples). `summary` holds `total`, `passed`, `failed`, `failed_checks` and `all_passed`.
+Thresholds are set in `params.yaml` under `quality`. A failed check does not stop the pipeline:
+it is reported so the dashboard can show it.
 
 ## How to start MLflow
 
@@ -97,16 +138,18 @@ and `register.py` fails with `Run with id=... not found`. To build everything fr
 ./scripts/train_and_register.sh
 ```
 
-It runs `dvc pull` → `dvc repro -f` (forces all stages, including training) → `python src/models/register.py`.
-Then start MLflow (see above) and check **Models → movie-recommender** has the alias `champion`.
+It runs `dvc pull` → `dvc repro -f` (forces all stages, including training) → `python src/models/register.py reports/knn_run.json`.
+Then start MLflow (see above) and check **Model registry → movie-recommender**: the alias `champion` must be on the **item-kNN** version (logged from `train_knn.py`), not on the popularity baseline.
 
 ### Register the model as @champion
 
-After `dvc repro`, register the model from the latest run (`reports/run.json`):
+After `dvc repro`, register the **item-kNN** model (the one the API uses since Sprint 2):
 
 ```
-python src/models/register.py
+python src/models/register.py reports/knn_run.json
 ```
+
+> Without an argument, `register.py` registers `reports/run.json`, which is the **popularity baseline**. The API would still start, but every user would get the same popular movies.
 
 This creates a new version of `movie-recommender` (version 1 the first time) and sets the alias `champion` on it.
 Running it again for the same run does not create a duplicate version.
@@ -117,25 +160,64 @@ import mlflow
 model = mlflow.pyfunc.load_model("models:/movie-recommender@champion")
 ```
 
-## How to run the movie app
+## Open the apps
 
-The movie recommendation app first tries to get recommendations from the API at `http://localhost:8000/recommend`.
-
-If the API is unavailable or takes longer than 3 seconds to respond, the app displays popular movies using the mock data stored in `app/mock_response.json`.
-
-To launch the app, run the following command from the repository root:
+From the repository root, activate the virtual environment and pull the project data:
 
 ```bash
+source .venv/bin/activate
+dvc pull
+```
+
+The movie app lets you browse the MovieLens catalog, search by title, filter by genre, and page through popular movies. Each movie card has an editable 1–5 star rating. Ratings stay in the current Streamlit session while navigating pages; refreshing the browser starts a new session and clears them. The app collects rated movies in a ratings_payload list such as [{"movie_id": 1, "rating": 4}]. Each entry has an integer movie_id and an integer rating from 1 to 5; only rated movies are included, across all pages. When at least one movie is rated, **Recommend** sends these ratings to the API (`POST /recommend`) and shows personalised recommendations from the item-kNN model; rated movies are never recommended. If the API is not running, the app shows a message and popular movies as a fallback. You don’t need MLflow or the API to browse movies.
+
+
+### Movie browser
+
+```bash
+source .venv/bin/activate
 streamlit run app/movie_app.py --server.port 8502
 ```
 
-Open http://localhost:8502 in your browser.
+Open [http://localhost:8502](http://localhost:8502).
 
-Enter a user ID and click **Recommend** to see the recommended movies and their scores.
+### Data dashboard
 
-## How to run the project
+The Streamlit data dashboard provides an overview of the MovieLens dataset and its data quality.
 
-Follow these steps from the repository root.
+Before starting the dashboard, make sure the data has been downloaded and the quality report has been generated:
+
+```bash
+dvc pull
+dvc repro quality
+```
+
+Start the dashboard from the repository root:
+
+```bash
+source .venv/bin/activate
+streamlit run app/dashboard.py --server.port 8501
+```
+
+Open [http://localhost:8501](http://localhost:8501).
+
+The dashboard includes the following sections:
+
+- **Dataset overview:** number of ratings, users and movies, average rating, dataset sparsity and rating date range.
+- **Data splits:** sizes and proportions of the training, validation and test sets, with rating statistics for each split.
+- **Rating analysis:** rating counts and percentages, yearly rating trends and user activity.
+- **Movie popularity:** most-rated movies, rating-count groups and the cumulative rating share across the movie catalog (long-tail analysis).
+- **Genre analysis:** rating counts and average ratings by genre.
+- **Data validation:** validation summary, individual quality checks and details of any failed checks.
+
+The dashboard uses `reports/quality.json` for dataset statistics and quality checks, `reports/split_sizes.json` for split information, and the processed MovieLens data for the remaining analyses.
+
+The dashboard can be run independently of MLflow and the API.
+
+
+## Optional: run the model and API services
+
+These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.
 
 ### 1. Install dependencies
 
@@ -185,10 +267,10 @@ Open a new terminal, activate the virtual environment and run:
 
 ```bash
 source .venv/bin/activate
-python src/models/register.py
+python src/models/register.py reports/knn_run.json
 ```
 
-This registers the trained model as `movie-recommender` and assigns it the `champion` alias.
+This registers the item-kNN model as `movie-recommender` and assigns it the `champion` alias.
 
 ### 6. Start the API
 
@@ -209,33 +291,24 @@ The API should be available at `http://localhost:8000`.
 
 ### 7. Start the Streamlit apps
 
-Open a new terminal, activate the virtual environment and start the movie recommendation app:
+If you are following the full backend workflow, open a new terminal, activate the virtual environment and start the movie browser:
 
 ```bash
 source .venv/bin/activate
 streamlit run app/movie_app.py --server.port 8502
 ```
 
-Open http://localhost:8502 to use the movie recommender.
-
 ### Data quality dashboard
 
-The data dashboard displays key dataset statistics, the rating distribution, the most popular genres and data quality checks.
-
-Make sure the data has been downloaded and the quality report has been generated with:
-
-```bash
-dvc pull
-dvc repro quality
-```
-
-Start the dashboard from the repository root:
+To start the data dashboard, run the following command from the repository root:
 
 ```bash
 streamlit run app/dashboard.py --server.port 8501
 ```
 
-Open http://localhost:8501 in your browser.
+Open [http://localhost:8501](http://localhost:8501) in your browser.
+
+For a description of the dashboard features and its data requirements, see [Data dashboard](#data-dashboard) in the **Open the apps** section.
 
 ### Continuous Integration 
 
@@ -251,14 +324,6 @@ python -m pytest -q
 
 
 
-**Important:** MLflow and the API need to keep running in their own terminals while you use the app. The movie app can still display mock recommendations if the API isn't available.
+**Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. To get recommendations in the movie app, the API must be running (step 6).
 
 
-## Demo
-
-The step-by-step demo script for the sprint review is in [`docs/demo.md`](docs/demo.md).
-
-Quick order: `dvc repro` → MLflow (5000) → `register.py` → API (8000) → movie app (8502) → dashboard (8501).
-Note: the baseline model recommends the same most popular movies to every user; personalised models come in Sprint 2.
-
- 

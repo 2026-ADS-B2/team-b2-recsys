@@ -1,3 +1,7 @@
 {
-  "precision_at_10": 0.0259
+  "precision_at_10": 0.0959,
+  "recall_at_10": 0.0552,
+  "baseline_precision_at_10": 0.0305,
+  "test_users": 610,
+  "test_ratings": 19940
 }

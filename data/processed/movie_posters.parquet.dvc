@@ -1,0 +1,5 @@
+outs:
+- md5: 211fe5f2e25cd8cbc0ced106f22c3435
+  size: 368509
+  hash: md5
+  path: movie_posters.parquet

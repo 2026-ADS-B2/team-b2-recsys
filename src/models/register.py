@@ -3,9 +3,13 @@
 Reads the run id from reports/run.json (written by the train stage), registers
 runs:/<run_id>/model as a new version of "movie-recommender" and points the
 "champion" alias at it. The API loads models:/movie-recommender@champion.
+
+To register another model, pass its run file, e.g. the item-based kNN (Sprint 2 T3):
+    python src/models/register.py reports/knn_run.json
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 import mlflow
@@ -18,7 +22,8 @@ ALIAS = "champion"
 
 
 def main() -> None:
-    run = json.load(open(REPORTS / "run.json"))
+    run_file = Path(sys.argv[1]) if len(sys.argv) > 1 else REPORTS / "run.json"
+    run = json.load(open(run_file))
     run_id = run["run_id"]
 
     mlflow.set_tracking_uri(TRACKING_URI)

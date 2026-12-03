@@ -14,9 +14,13 @@ stages:
       - data/processed/ratings.parquet
     params:
       - split.test_size
+      - split.val_size
     outs:
       - data/processed/train.parquet
+      - data/processed/val.parquet
       - data/processed/test.parquet
+      - reports/split_sizes.json:
+          cache: false
   train:
     cmd: python src/models/train.py
     deps:
@@ -29,12 +33,30 @@ stages:
     outs:
       - reports/run.json:
           cache: false
+  train_knn:
+    cmd: python src/models/train_knn.py
+    deps:
+      - src/models/train_knn.py
+      - data/processed/train.parquet
+      - data/processed/movies.parquet
+    params:
+      - knn
+    outs:
+      - reports/knn_run.json:
+          cache: false
   evaluate:
-    cmd: python src/models/evaluate.py
+    cmd: python -m src.models.evaluate
     deps:
       - src/models/evaluate.py
-      - reports/run.json
+      - src/models/train.py
+      - reports/knn_run.json
+      - data/processed/train.parquet
+      - data/processed/val.parquet
       - data/processed/test.parquet
+      - data/processed/movies.parquet
+    params:
+      - split
+      - train.min_ratings
     metrics:
       - reports/metrics.json:
           cache: false
@@ -46,5 +68,16 @@ stages:
       - data/raw/movies.csv
       - data/processed/ratings.parquet
       - data/processed/movies.parquet
+    params:
+      - quality
     outs:
       - reports/quality.json
+  catalog:
+    cmd: python src/data/catalog.py
+    deps:
+      - src/data/catalog.py
+      - data/processed/movies.parquet
+      - data/processed/ratings.parquet
+      - data/raw/links.csv
+    outs:
+      - data/processed/catalog.parquet
