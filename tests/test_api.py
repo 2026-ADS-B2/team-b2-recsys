@@ -86,6 +86,15 @@ def test_n_defaults_to_10(client):
     assert len(response.json()["items"]) == 5  # only 6 movies exist, 1 is rated
 
 
+def test_n_accepts_maximum_100(client):
+    response = client.post(
+        "/recommend",
+        json={"ratings": [{"movie_id": 1, "rating": 5}], "n": 100},
+    )
+
+    assert response.status_code == 200
+
+
 def test_unknown_movie_falls_back_to_popular(client):
     response = client.post("/recommend", json={"ratings": [{"movie_id": 999, "rating": 5}], "n": 2})
 
