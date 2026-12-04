@@ -9,11 +9,24 @@ import requests
 
 API_URL = os.environ.get("RECSYS_API_URL", "http://localhost:8000")
 TIMEOUT_SECONDS = 5
-N_RECOMMENDATIONS = 10
+N_RECOMMENDATIONS = 100
 
 
 class RecommendationError(Exception):
     """The recommendation service did not return usable recommendations."""
+
+
+def paginate_recommendations(
+    items: list[dict], page: int, page_size: int = 15
+) -> tuple[list[dict], int, int]:
+    """Return one page of items, the clamped page number, and total page count."""
+    if page_size < 1:
+        raise ValueError("page_size must be positive")
+
+    total_pages = max(1, (len(items) + page_size - 1) // page_size)
+    page = min(max(page, 1), total_pages)
+    page_start = (page - 1) * page_size
+    return items[page_start : page_start + page_size], page, total_pages
 
 
 def fetch_recommendations(
