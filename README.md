@@ -169,10 +169,11 @@ source .venv/bin/activate
 dvc pull
 ```
 
-The project has three user-facing views:
+The project has four user-facing views:
 
 - **Popular Movies:** Browse the catalog, search by title, filter by genre, page through movies, and rate them from 1–5 stars.
-- **Recommended:** View up to 100 recommendations ordered by score, paginated 15 per page. Ratings are kept in the current Streamlit session while switching between the two movie pages; refreshing the browser starts a new session.
+- **Recommended:** View up to 100 recommendations ordered by score, paginated 15 per page.
+- **Rated by you:** A placeholder page for movies logged by the current viewer. Querying and displaying rated movies is planned for S3 T10.
 - **Data Dashboard:** Explore the dataset and its quality reports. It runs as a separate Streamlit app.
 
 Use **Update recommendations** in the movie app’s sidebar to request recommendations and open the Recommended page. If the recommendation service is unavailable, the app returns to Popular Movies and displays a sidebar message. The Recommended page shows an unavailable-service message instead of popular fallback movies.

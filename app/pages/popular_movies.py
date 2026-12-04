@@ -18,7 +18,7 @@ catalog = get_catalog()
 if "movie_ratings" not in st.session_state:
     st.session_state.movie_ratings = {}
 
-st.title("Popular Movies")
+st.title("Popular movies")
 
 st.subheader("Browse movies")
 

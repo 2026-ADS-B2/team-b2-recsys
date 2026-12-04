@@ -19,7 +19,7 @@ catalog = get_catalog()
 st.title("Recommended")
 
 if st.session_state.pop("scroll_recommended_to_top", False):
-    st.components.v1.html(
+    st.iframe(
         """
         <script>
         window.requestAnimationFrame(() => {
@@ -36,13 +36,13 @@ if st.session_state.pop("scroll_recommended_to_top", False):
         });
         </script>
         """,
-        height=0,
+        height=1,
     )
 
 result = st.session_state.get("recommendations")
 
 if not result:
-    st.info("Rate some movies, then select Update recommendations.")
+    st.info("Rate some movies, then click Update recommendations.")
 elif result.get("fallback", False):
     st.info(
         "Unfortunately, the personalized recommendation service is unavailable "
@@ -50,7 +50,7 @@ elif result.get("fallback", False):
     )
 else:
     catalog_by_id = catalog.set_index("movie_id")
-    st.subheader("Recommended for you")
+    st.subheader("Top picks for you")
     page_items, current_page, total_pages = paginate_recommendations(
         result["items"],
         st.session_state.get("recommended_page", 1),
