@@ -12,8 +12,19 @@ from app.recommendations import (
     popular_fallback,
 )
 from src.data.catalog import load_catalog
+from src.storage.database import init_db
 
 st.set_page_config(page_title="Movie Recommender", layout="wide")
+
+
+@st.cache_resource
+def setup_database():
+    """Create the user/rating database once per app process (S3 T1)."""
+    return init_db()
+
+
+setup_database()
+
 
 @st.cache_data
 def get_catalog():
