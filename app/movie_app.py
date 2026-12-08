@@ -5,7 +5,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.auth import render_register_form
+from app.auth import require_viewer
 from app.recommendations import (
     N_RECOMMENDATIONS,
     RecommendationError,
@@ -26,9 +26,9 @@ def setup_database():
 
 setup_database()
 
-# S3 T2 (temporary, replaced in T3): let a new viewer create an account
-with st.sidebar, st.expander("Create an account"):
-    render_register_form()
+# S3 T3: show the log in / register screen until the viewer has logged in.
+# `viewer` is {"type": "account", "user_id", "username"}.
+viewer = require_viewer()
 
 
 @st.cache_data

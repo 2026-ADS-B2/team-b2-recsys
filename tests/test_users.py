@@ -1,12 +1,14 @@
-"""Tests for account registration (Sprint 3 T2)."""
+"""Tests for registration and login (Sprint 3 T2 and T3)."""
 import pytest
 
 from src.storage.database import connect, init_db
 from src.storage.users import (
     RegistrationError,
+    authenticate,
     hash_password,
     register_user,
     validate_registration,
+    verify_password,
 )
 
 
@@ -26,6 +28,8 @@ def test_hash_is_salted_and_not_plaintext():
     assert first.startswith("scrypt$")
     assert "correct horse" not in first
     assert first != second  # different salt every time
+    assert verify_password("correct horse", first)
+    assert verify_password("correct horse", second)
 
 
 def test_register_stores_a_hash_not_the_password(db):
@@ -78,3 +82,44 @@ def test_username_is_trimmed(db):
     with connect(db) as conn:
         row = conn.execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
     assert row["username"] == "anna"
+
+
+def test_verify_rejects_wrong_password_and_garbage_hashes():
+    stored = hash_password("correct horse")
+
+    assert not verify_password("wrong horse", stored)
+    assert not verify_password("correct horse", "not-a-hash")
+    assert not verify_password("correct horse", "scrypt$x$y$z$!!$??")
+    assert not verify_password("correct horse", "")
+
+
+def test_valid_login_returns_the_user(db):
+    user_id = register_user("anna", "s3cret-pass", db)
+
+    user = authenticate("anna", "s3cret-pass", db)
+
+    assert user.id == user_id
+    assert user.username == "anna"
+    assert user.onboarding_completed is False
+
+
+def test_login_trims_username_and_ignores_case(db):
+    register_user("Anna", "s3cret-pass", db)
+
+    assert authenticate("  anna ", "s3cret-pass", db) is not None
+
+
+@pytest.mark.parametrize(
+    "username, password",
+    [("anna", "wrong-pass"), ("nobody", "s3cret-pass"), ("", ""), ("anna", ""), ("anna", "x" * 500)],
+)
+def test_invalid_login_returns_none(db, username, password):
+    register_user("anna", "s3cret-pass", db)
+
+    assert authenticate(username, password, db) is None
+
+
+def test_sql_injection_in_username_does_not_log_in(db):
+    register_user("anna", "s3cret-pass", db)
+
+    assert authenticate("anna' OR '1'='1", "anything", db) is None

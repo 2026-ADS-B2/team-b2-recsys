@@ -1,4 +1,4 @@
-"""UI tests for the account creation form (Sprint 3 T2).
+"""UI tests for the entry screen, login and logout (Sprint 3 T2 and T3).
 
 They run the real `app.auth` code in a tiny Streamlit script, so they do not
 need the movie catalog or the API.
@@ -11,9 +11,12 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 
-from app.auth import render_register_form
+import streamlit as st
+from app.auth import require_viewer
 
-render_register_form()
+viewer = require_viewer()
+st.write("INSIDE APP")
+st.write(f"account:{viewer['user_id']}")
 """
 
 
@@ -26,42 +29,66 @@ def app(tmp_path, monkeypatch):
     return AppTest.from_string(SCRIPT, default_timeout=30).run()
 
 
+def texts(at):
+    return [m.value for m in at.markdown]
+
+
 def register(at, username, password, confirm=None):
     at.text_input(key="register_username").set_value(username)
     at.text_input(key="register_password").set_value(password)
     at.text_input(key="register_confirm").set_value(password if confirm is None else confirm)
+    at.button[1].click()  # "Create account" (button 0 is "Log in")
+    return at.run()
+
+
+def login(at, username, password):
+    at.text_input(key="login_username").set_value(username)
+    at.text_input(key="login_password").set_value(password)
     at.button[0].click()
     return at.run()
 
 
-def test_register_shows_success_and_stores_a_hash(app, tmp_path):
+def test_entry_screen_blocks_the_app_until_login(app):
+    assert "INSIDE APP" not in texts(app)
+    assert [t.label for t in app.tabs] == ["Log in", "Create account"]
+
+
+def test_register_then_login_then_logout(app):
     app = register(app, "anna", "s3cret-pass")
-
     assert any("Account created" in s.value for s in app.success)
-    assert not app.error
 
-    from src.storage.database import connect
+    app = login(app, "anna", "s3cret-pass")
+    assert "INSIDE APP" in texts(app)
+    assert any(t.startswith("account:") for t in texts(app))
+    assert app.session_state.viewer["username"] == "anna"
 
-    with connect(tmp_path / "ui.db") as conn:
-        row = conn.execute("SELECT username, password_hash FROM users").fetchone()
-    assert row["username"] == "anna"
-    assert row["password_hash"].startswith("scrypt$")
+    next(b for b in app.button if b.label == "Log out").click()
+    app = app.run()
+    assert "INSIDE APP" not in texts(app)
+    assert "viewer" not in app.session_state
 
 
-def test_register_rejects_duplicates_and_mismatched_passwords(app):
+def test_failed_login_gives_one_generic_message(app):
     register(app, "anna", "s3cret-pass")
 
-    app = register(app, "Anna", "other-pass1")
-    assert any("already taken" in e.value for e in app.error)
+    wrong_password = login(app, "anna", "nope-nope-1")
+    first = [e.value for e in wrong_password.error]
+    unknown_user = login(wrong_password, "ghost", "nope-nope-1")
+    second = [e.value for e in unknown_user.error]
 
-    app = register(app, "bella", "s3cret-pass", confirm="different")
-    assert any("do not match" in e.value for e in app.error)
+    assert first == second == ["Invalid username or password."]
+    assert "INSIDE APP" not in texts(unknown_user)
 
 
-def test_register_shows_validation_feedback(app):
-    app = register(app, "ab", "short")
+def test_logout_clears_the_previous_viewers_state(app):
+    register(app, "anna", "s3cret-pass")
+    app = login(app, "anna", "s3cret-pass")
+    app.session_state.movie_ratings = {1: 5, 2: 3}
+    app.session_state["rating_1"] = 4
+    app.session_state.recommendations = {"items": [], "fallback": False}
 
-    messages = " ".join(e.value for e in app.error)
-    assert "Username must be" in messages
-    assert "Password must be" in messages
-    assert not app.success
+    next(b for b in app.button if b.label == "Log out").click()
+    app = app.run()
+
+    for key in ("movie_ratings", "rating_1", "recommendations", "viewer"):
+        assert key not in app.session_state
