@@ -1,10 +1,12 @@
-"""Entry screen and session identity for the movie app (Sprint 3 T2 and T3).
+"""Entry screen and session identity for the movie app (Sprint 3 T2, T3, T4).
 
-A logged-in viewer is stored as
-    st.session_state.viewer == {"type": "account", "user_id": 7, "username": "anna"}
+A viewer is either:
+  * an account:  st.session_state.viewer == {"type": "account", "user_id": 7, "username": "anna"}
+  * a guest:     st.session_state.viewer == {"type": "guest"}
+Guests have no user id and nothing about them is ever written to the database.
 
 Other pages should call `require_viewer()` once at the top of the script and use
-`viewer["user_id"]` to decide whose saved ratings to read and write.
+`is_guest(viewer)` / `viewer["user_id"]` to decide where ratings are stored.
 """
 import streamlit as st
 
@@ -28,6 +30,10 @@ def get_viewer() -> dict | None:
     return st.session_state.get(VIEWER_KEY)
 
 
+def is_guest(viewer: dict | None) -> bool:
+    return bool(viewer) and viewer["type"] == "guest"
+
+
 def _clear_viewer_state() -> None:
     """Remove everything that belongs to the current viewer from the session."""
     for key in list(st.session_state.keys()):
@@ -46,8 +52,14 @@ def _start_account_session(user) -> None:
     # the database by the rating storage code (S3 T5) using viewer["user_id"].
 
 
+def _start_guest_session() -> None:
+    _clear_viewer_state()
+    st.session_state[VIEWER_KEY] = {"type": "guest"}
+    st.session_state.movie_ratings = {}  # session-only, never persisted
+
+
 def log_out() -> None:
-    """Clear the account from the active session."""
+    """Clear the account (or guest) from the active session."""
     _clear_viewer_state()
     st.session_state.pop(VIEWER_KEY, None)
 
@@ -101,7 +113,7 @@ def _render_register_form() -> None:
 
 def render_entry_screen() -> None:
     st.title("Movie Recommender 🎬")
-    st.write("Log in or create an account to keep your ratings.")
+    st.write("Log in or create an account to keep your ratings, or just look around as a guest.")
 
     login_tab, register_tab = st.tabs(["Log in", "Create account"])
     with login_tab:
@@ -109,12 +121,26 @@ def render_entry_screen() -> None:
     with register_tab:
         _render_register_form()
 
+    st.divider()
+    st.subheader("Just want to try it?")
+    st.caption(
+        "Guest ratings are only kept while this browser tab is open. "
+        "They are not saved to any account."
+    )
+    if st.button("Continue as guest"):
+        _start_guest_session()
+        st.rerun()
+
 
 def render_account_sidebar(viewer: dict) -> None:
-    """Show who is logged in and a log-out button (call inside the page script)."""
+    """Show who is using the app and a log-out button (call inside the page script)."""
     with st.sidebar:
-        st.caption(f"Logged in as **{viewer['username']}**")
-        st.button("Log out", on_click=log_out, width="stretch")
+        if is_guest(viewer):
+            st.caption("Browsing as **guest**. Ratings are not saved.")
+            st.button("Leave guest mode", on_click=log_out, width="stretch")
+        else:
+            st.caption(f"Logged in as **{viewer['username']}**")
+            st.button("Log out", on_click=log_out, width="stretch")
 
 
 def require_viewer() -> dict:

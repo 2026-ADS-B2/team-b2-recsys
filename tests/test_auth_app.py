@@ -1,4 +1,4 @@
-"""UI tests for the entry screen, login and logout (Sprint 3 T2 and T3).
+"""UI tests for the entry screen, login, logout and guest mode (Sprint 3 T2-T4).
 
 They run the real `app.auth` code in a tiny Streamlit script, so they do not
 need the movie catalog or the API.
@@ -12,11 +12,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 
 import streamlit as st
-from app.auth import require_viewer
+from app.auth import is_guest, require_viewer
 
 viewer = require_viewer()
 st.write("INSIDE APP")
-st.write(f"account:{viewer['user_id']}")
+st.write("guest" if is_guest(viewer) else f"account:{viewer['user_id']}")
 """
 
 
@@ -51,6 +51,7 @@ def login(at, username, password):
 def test_entry_screen_blocks_the_app_until_login(app):
     assert "INSIDE APP" not in texts(app)
     assert [t.label for t in app.tabs] == ["Log in", "Create account"]
+    assert any(b.label == "Continue as guest" for b in app.button)
 
 
 def test_register_then_login_then_logout(app):
@@ -92,3 +93,33 @@ def test_logout_clears_the_previous_viewers_state(app):
 
     for key in ("movie_ratings", "rating_1", "recommendations", "viewer"):
         assert key not in app.session_state
+
+
+def test_guest_enters_without_an_account_and_without_database_rows(app, tmp_path):
+    next(b for b in app.button if b.label == "Continue as guest").click()
+    app = app.run()
+
+    assert "INSIDE APP" in texts(app)
+    assert "guest" in texts(app)
+    assert app.session_state.viewer == {"type": "guest"}
+    assert app.session_state.movie_ratings == {}
+
+    from src.storage.database import connect
+
+    with connect(tmp_path / "ui.db") as conn:
+        assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM ratings").fetchone()[0] == 0
+
+
+def test_leaving_guest_mode_clears_the_guest_ratings(app):
+    next(b for b in app.button if b.label == "Continue as guest").click()
+    app = app.run()
+    app.session_state.movie_ratings = {1: 5, 2: 3}
+    app.session_state["rating_1"] = 4
+
+    next(b for b in app.button if b.label == "Leave guest mode").click()
+    app = app.run()
+
+    for key in ("movie_ratings", "rating_1", "viewer"):
+        assert key not in app.session_state
+    assert "INSIDE APP" not in texts(app)

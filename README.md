@@ -252,6 +252,12 @@ For other pages: call `require_viewer()` from `app/auth.py` at the top of a page
 `{"type": "account", "user_id": ..., "username": ...}`; use `user_id` to read and write that
 account's saved ratings.
 
+**Continue as guest**: a button on the entry screen lets a viewer use the app without an account.
+Guest ratings live only in the current browser session and are never written to the database.
+`require_viewer()` returns `{"type": "guest"}` for guests (check with `is_guest(viewer)`), so pages
+must keep guest ratings in `st.session_state` and never save them under an account.
+**Leave guest mode** in the sidebar clears the guest's ratings and returns to the entry screen.
+
 ## Optional: run the model and API services
 
 These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.
