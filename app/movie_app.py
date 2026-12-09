@@ -5,6 +5,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.auth import require_viewer
 from app.recommendations import (
     N_RECOMMENDATIONS,
     RecommendationError,
@@ -12,8 +13,22 @@ from app.recommendations import (
     popular_fallback,
 )
 from src.data.catalog import load_catalog
+from src.storage.database import init_db
 
 st.set_page_config(page_title="Movie Recommender", layout="wide")
+
+
+@st.cache_resource
+def setup_database():
+    """Create the user/rating database once per app process (S3 T1)."""
+    return init_db()
+
+
+setup_database()
+
+# S3 T3: show the log in / register screen until the viewer has logged in.
+# `viewer` is {"type": "account", "user_id", "username"}.
+viewer = require_viewer()
 
 
 @st.cache_data

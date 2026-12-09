@@ -14,3 +14,6 @@ mlartifacts/
 .DS_Store
 mlflow.db
 .streamlit/secrets.toml
+
+# Local user/rating database (S3 T1)
+db/
