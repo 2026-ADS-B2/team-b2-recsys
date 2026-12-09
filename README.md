@@ -171,10 +171,19 @@ source .venv/bin/activate
 dvc pull
 ```
 
-The movie app lets you browse the MovieLens catalog, search by title, filter by genre, and page through popular movies. Each movie card has an editable 1–5 star rating. Ratings stay in the current Streamlit session while navigating pages; refreshing the browser starts a new session and clears them. The app collects rated movies in a ratings_payload list such as [{"movie_id": 1, "rating": 4}]. Each entry has an integer movie_id and an integer rating from 1 to 5; only rated movies are included, across all pages. When at least one movie is rated, **Recommend** sends these ratings to the API (`POST /recommend`) and shows personalised recommendations from the item-kNN model; rated movies are never recommended. If the API is not running, the app shows a message and popular movies as a fallback. You don’t need MLflow or the API to browse movies.
+The project has four user-facing views:
+
+- **Popular Movies:** Browse the catalog, search by title, filter by genre, page through movies, and rate them from 1–5 stars.
+- **Recommended:** View up to 100 recommendations ordered by score, paginated 15 per page.
+- **Rated by you:** A placeholder page for movies logged by the current viewer. Querying and displaying rated movies is planned for S3 T10.
+- **Data Dashboard:** Explore the dataset and its quality reports. It runs as a separate Streamlit app.
+
+Use **Update recommendations** in the movie app’s sidebar to request recommendations and open the Recommended page. If the recommendation service is unavailable, the app returns to Popular Movies and displays a sidebar message. The Recommended page shows an unavailable-service message instead of popular fallback movies.
+
+The movie pages can be browsed without MLflow or the API. Recommendation requests require the API to be running.
 
 
-### Movie browser
+### Movie recommendation app
 
 ```bash
 source .venv/bin/activate
