@@ -243,6 +243,15 @@ Guest ratings are never written to the database; they live only in the Streamlit
 entered twice). The password is hashed with salted scrypt before it is stored; the plain password
 is never saved. Invalid or duplicate input is rejected with a clear message.
 
+**Log in / log out**: the entry screen has a *Log in* and a *Create account* tab. Login checks the
+password against the stored hash. Every failure shows the same message ("Invalid username or
+password.") so nobody can find out which usernames exist. The sidebar shows who is logged in;
+**Log out** clears the viewer's ratings, recommendations and page state from the session.
+
+For other pages: call `require_viewer()` from `app/auth.py` at the top of a page script. It returns
+`{"type": "account", "user_id": ..., "username": ...}`; use `user_id` to read and write that
+account's saved ratings.
+
 ## Optional: run the model and API services
 
 These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.
