@@ -52,7 +52,8 @@ ratings_payload = [
 selected_page = st.navigation(
     [
         st.Page("pages/recommended.py", title="Recommended", default=True),
-        st.Page("pages/popular_movies.py", title="Popular Movies"),
+        st.Page("pages/popular_movies.py", title="Popular movies"),
+        st.Page("pages/logged_movies.py", title="Rated by you"),
     ],
     position="sidebar",
 )
