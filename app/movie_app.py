@@ -6,6 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
+from app.ratings_state import load_viewer_ratings, record_rating
 from app.recommendations import (
     N_RECOMMENDATIONS,
     RecommendationError,
@@ -38,8 +39,9 @@ def get_catalog():
 
 catalog = get_catalog()
 
-if "movie_ratings" not in st.session_state:
-    st.session_state.movie_ratings = {}
+# S3 T5: an account's saved ratings are loaded from the database; a guest starts empty.
+load_viewer_ratings(viewer)
+known_movie_ids = set(catalog["movie_id"])
 
 # App title
 st.title("Movie Recommender 🎬")
@@ -137,7 +139,7 @@ else:
                 rating = st.feedback("stars", key=rating_key)
 
                 if rating is not None:
-                    st.session_state.movie_ratings[movie_id] = rating + 1
+                    record_rating(movie_id, rating + 1, known_movie_ids, viewer)
 
                 imdb_url = movie["imdb_url"]
                 if isinstance(imdb_url, str) and imdb_url:
