@@ -236,6 +236,13 @@ Tables:
 
 Guest ratings are never written to the database; they live only in the Streamlit session.
 
+## Accounts and guest entry
+
+**Create account** (`app/auth.py`, `src/storage/users.py`): a new viewer chooses a username
+(3-30 letters, numbers, `.`, `-` or `_`; unique, case-insensitive) and a password (8+ characters,
+entered twice). The password is hashed with salted scrypt before it is stored; the plain password
+is never saved. Invalid or duplicate input is rejected with a clear message.
+
 ## Optional: run the model and API services
 
 These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.
