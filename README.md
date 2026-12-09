@@ -6,6 +6,8 @@
 |---|---|
 | `data/` | Raw and processed data, tracked by DVC (not Git) |
 | `src/data/` | Data cleaning, splitting and quality scripts |
+| `src/storage/` | Local SQLite database for user accounts and ratings |
+| `db/` | Local database file `recsys.db` (created on app start, not in Git or DVC) |
 | `src/models/` | Training, evaluation and model registration |
 | `api/` | FastAPI service |
 | `app/` | Streamlit apps (movie app, data dashboard) |
@@ -223,6 +225,47 @@ The dashboard uses `reports/quality.json` for dataset statistics and quality che
 
 The dashboard can be run independently of MLflow and the API.
 
+## Local user and rating database
+
+Registered users and their movie ratings are stored in a local SQLite file, `db/recsys.db`.
+
+- The movie app creates it automatically on start (`init_db()` in `src/storage/database.py`),
+  so no setup is needed. Existing data is kept when the app restarts.
+- The file is local to your laptop: it is listed in `.gitignore` and is not tracked by DVC.
+  Each teammate has their own accounts and ratings.
+- To use another location (e.g. in tests or Docker), set `RECSYS_DB_PATH=/path/to/file.db`.
+- To start from an empty database, stop the app and delete the `db/` folder.
+
+Tables:
+
+| Table | Columns | Rules |
+|---|---|---|
+| `users` | `id`, `username`, `password_hash`, `onboarding_completed`, `created_at` | username is unique (case-insensitive); only a password hash is stored, never the password |
+| `ratings` | `user_id`, `movie_id`, `rating`, `updated_at` | one current rating per user and movie; rating is 1–5 stars; `user_id` must exist in `users` |
+
+Guest ratings are never written to the database; they live only in the Streamlit session.
+
+## Accounts and guest entry
+
+**Create account** (`app/auth.py`, `src/storage/users.py`): a new viewer chooses a username
+(3-30 letters, numbers, `.`, `-` or `_`; unique, case-insensitive) and a password (8+ characters,
+entered twice). The password is hashed with salted scrypt before it is stored; the plain password
+is never saved. Invalid or duplicate input is rejected with a clear message.
+
+**Log in / log out**: the entry screen has a *Log in* and a *Create account* tab. Login checks the
+password against the stored hash. Every failure shows the same message ("Invalid username or
+password.") so nobody can find out which usernames exist. The sidebar shows who is logged in;
+**Log out** clears the viewer's ratings, recommendations and page state from the session.
+
+For other pages: call `require_viewer()` from `app/auth.py` at the top of a page script. It returns
+`{"type": "account", "user_id": ..., "username": ...}`; use `user_id` to read and write that
+account's saved ratings.
+
+**Continue as guest**: a button on the entry screen lets a viewer use the app without an account.
+Guest ratings live only in the current browser session and are never written to the database.
+`require_viewer()` returns `{"type": "guest"}` for guests (check with `is_guest(viewer)`), so pages
+must keep guest ratings in `st.session_state` and never save them under an account.
+**Leave guest mode** in the sidebar clears the guest's ratings and returns to the entry screen.
 
 ## Optional: run the model and API services
 
