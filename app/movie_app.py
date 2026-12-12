@@ -6,6 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
+from app.ratings_state import load_viewer_ratings
 from app.recommendations import (
     N_RECOMMENDATIONS,
     RecommendationError,
@@ -38,8 +39,8 @@ def get_catalog():
 
 catalog = get_catalog()
 
-if "movie_ratings" not in st.session_state:
-    st.session_state.movie_ratings = {}
+# S3 T5: an account's saved ratings are loaded from the database; a guest starts empty.
+load_viewer_ratings(viewer)
 
 if not st.session_state.pop("_keep_recommendation_error_once", False):
     st.session_state.pop("recommendation_error_message", None)

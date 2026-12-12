@@ -267,6 +267,27 @@ Guest ratings live only in the current browser session and are never written to 
 must keep guest ratings in `st.session_state` and never save them under an account.
 **Leave guest mode** in the sidebar clears the guest's ratings and returns to the entry screen.
 
+## Saved ratings: account vs guest
+
+| | Registered account | Guest |
+|---|---|---|
+| Where ratings are kept | `ratings` table in `db/recsys.db` | current browser session only |
+| After logging out / closing the tab | kept | lost |
+| After restarting the app | kept, loaded again after login | lost |
+| Visible to other viewers | no, every read and write is scoped to the account's `user_id` | no |
+
+Rating the same movie again **updates** the saved rating instead of adding a second one
+(one current rating per account and movie). Ratings must be whole stars from 1 to 5 for a
+movie that exists in the catalog; anything else is rejected.
+
+For developers (`src/storage/ratings.py`, `app/ratings_state.py`):
+
+- `save_rating(user_id, movie_id, rating)` inserts or updates; `get_ratings(user_id)` returns
+  `{movie_id: rating}` for that account only.
+- In a page script, call `load_viewer_ratings(viewer)` once after `require_viewer()`, then
+  `record_rating(movie_id, rating, known_movie_ids, viewer)` when stars change. It saves to the
+  database for accounts and keeps guest ratings in `st.session_state.movie_ratings` only.
+
 ## Optional: run the model and API services
 
 These services are for model and API development; they are not required to browse movies or use the dashboard. Follow these steps from the repository root when you need the backend.

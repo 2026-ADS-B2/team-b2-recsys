@@ -5,6 +5,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.ratings_state import load_viewer_ratings, record_rating
 from src.data.catalog import load_catalog
 
 
@@ -15,8 +16,9 @@ def get_catalog():
 
 catalog = get_catalog()
 
-if "movie_ratings" not in st.session_state:
-    st.session_state.movie_ratings = {}
+# S3 T5: account ratings come from the database, guest ratings from the session.
+load_viewer_ratings()
+known_movie_ids = set(catalog["movie_id"])
 
 st.title("Popular movies")
 
@@ -108,7 +110,7 @@ else:
                 rating = st.feedback("stars", key=rating_key)
 
                 if rating is not None:
-                    st.session_state.movie_ratings[movie_id] = rating + 1
+                    record_rating(movie_id, rating + 1, known_movie_ids)
 
                 imdb_url = movie["imdb_url"]
                 if isinstance(imdb_url, str) and imdb_url:
