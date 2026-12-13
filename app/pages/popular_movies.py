@@ -5,7 +5,8 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.ratings_state import load_viewer_ratings, record_rating
+from app.movie_card import render_movie_grid
+from app.ratings_state import load_viewer_ratings
 from src.data.catalog import load_catalog
 
 
@@ -82,39 +83,8 @@ page_movies = filtered_catalog.iloc[page_start : page_start + page_size]
 if page_movies.empty:
     st.info("No movies match your search and genre filters. Try changing or clearing them.")
 else:
-    for row_start in range(0, len(page_movies), 5):
-        card_columns = st.columns(5)
-        movie_rows = page_movies.iloc[row_start : row_start + 5].iterrows()
-
-        for column, (_, movie) in zip(card_columns, movie_rows):
-            with column.container(border=True):
-                st.image(movie["image_url"], width='stretch')
-                st.markdown(f"**{movie['title']}**")
-
-                if movie["n_ratings"] > 0:
-                    st.write(f"Average rating: {movie['mean_rating']:.2f} / 5")
-                else:
-                    st.write("No ratings yet")
-
-                movie_id = int(movie["movie_id"])
-                rating_key = f"rating_{movie_id}"
-
-                if (
-                    movie_id in st.session_state.movie_ratings
-                    and rating_key not in st.session_state
-                ):
-                    st.session_state[rating_key] = (
-                        st.session_state.movie_ratings[movie_id] - 1
-                    )
-
-                rating = st.feedback("stars", key=rating_key)
-
-                if rating is not None:
-                    record_rating(movie_id, rating + 1, known_movie_ids)
-
-                imdb_url = movie["imdb_url"]
-                if isinstance(imdb_url, str) and imdb_url:
-                    st.link_button("View on IMDb", imdb_url)
+    # S3 T8: the shared movie card
+    render_movie_grid(page_movies, known_movie_ids)
 
 ratings_payload = [
     {"movie_id": movie_id, "rating": rating}

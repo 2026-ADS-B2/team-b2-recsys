@@ -1,0 +1,82 @@
+"""Tests for the shared movie card (Sprint 3 T8)."""
+import math
+
+from streamlit.testing.v1 import AppTest
+
+from app.movie_card import imdb_link, normalize_title, poster_url, rating_summary
+from src.data.catalog import PLACEHOLDER_IMAGE
+
+
+def test_title_article_moves_to_front():
+    assert normalize_title("Matrix, The", 1999) == "The Matrix (1999)"
+    assert normalize_title("Few Good Men, A") == "A Few Good Men"
+
+
+def test_title_with_alternative_name():
+    assert normalize_title("City of Lost Children, The (Cité des enfants perdus, La)") == (
+        "The City of Lost Children (Cité des enfants perdus, La)"
+    )
+
+
+def test_title_without_article_is_unchanged():
+    assert normalize_title("Toy Story", 1995) == "Toy Story (1995)"
+
+
+def test_missing_title_and_year():
+    assert normalize_title(None, None) == "Untitled movie"
+    assert normalize_title(float("nan"), math.nan) == "Untitled movie"
+
+
+def test_rating_summary():
+    assert rating_summary(4.134, 329) == "★ 4.13 / 5 · 329 ratings"
+    assert rating_summary(3.0, 1) == "★ 3.00 / 5 · 1 rating"
+
+
+def test_rating_summary_without_ratings():
+    assert rating_summary(None, 0) == "No ratings yet"
+    assert rating_summary(float("nan"), None) == "No ratings yet"
+
+
+def test_poster_falls_back_to_placeholder():
+    assert poster_url(None) == PLACEHOLDER_IMAGE
+    assert poster_url("") == PLACEHOLDER_IMAGE
+    assert poster_url("https://img/x.jpg") == "https://img/x.jpg"
+
+
+def test_imdb_link_only_when_present():
+    assert imdb_link(None) is None
+    assert imdb_link(float("nan")) is None
+    assert imdb_link("https://www.imdb.com/title/tt0133093/") == "https://www.imdb.com/title/tt0133093/"
+
+
+CARD_SCRIPT = """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+
+from app.movie_card import render_movie_card
+render_movie_card({MOVIE})
+"""
+
+
+def run_card(movie: dict) -> AppTest:
+    at = AppTest.from_string(CARD_SCRIPT.replace("{MOVIE}", repr(movie)))
+    return at.run()
+
+
+def test_card_renders_with_all_fields_missing():
+    at = run_card({})
+    assert not at.exception
+    assert any("Untitled movie" in m.value for m in at.markdown)
+    assert any("No ratings yet" in c.value for c in at.caption)
+
+
+def test_card_renders_full_movie():
+    at = run_card({
+        "movie_id": 2571, "title": "Matrix, The", "year": 1999,
+        "mean_rating": 4.19, "n_ratings": 278,
+        "imdb_url": "https://www.imdb.com/title/tt0133093/", "image_url": None,
+    })
+    assert not at.exception
+    assert any("The Matrix (1999)" in m.value for m in at.markdown)
+    assert any("278 ratings" in c.value for c in at.caption)
