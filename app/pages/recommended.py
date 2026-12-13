@@ -5,7 +5,9 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.recommendations import paginate_recommendations
+from app.ratings_state import load_viewer_ratings
+from app.recommendations import format_refresh_time, paginate_recommendations
+from app.refresh import refresh_recommendations
 from src.data.catalog import load_catalog
 
 
@@ -40,6 +42,27 @@ if st.session_state.pop("scroll_recommended_to_top", False):
     )
 
 result = st.session_state.get("recommendations")
+current_ratings = load_viewer_ratings()
+
+# S3 T16: explicit refresh from the latest ratings, and when the list was last refreshed.
+status_col, refresh_col = st.columns([4, 1], vertical_alignment="center")
+if result and result.get("refreshed_at"):
+    n_rated = len(result.get("ratings", {}))
+    status_col.caption(
+        f"Last refreshed: {format_refresh_time(result['refreshed_at'])} · "
+        f"based on {n_rated} rated movie{'' if n_rated == 1 else 's'}"
+    )
+    if result.get("ratings") is not None and result["ratings"] != current_ratings:
+        status_col.caption("Your ratings have changed since then. Refresh to update the list.")
+if refresh_col.button(
+    "Refresh",
+    key="refresh_recommendations",
+    icon=":material/refresh:",
+    width="stretch",
+    disabled=not current_ratings,
+    help="Get new recommendations from your current ratings",
+):
+    refresh_recommendations(catalog)
 
 if not result:
     st.info("Rate some movies, then click Update recommendations.")
@@ -51,8 +74,10 @@ elif result.get("fallback", False):
 else:
     catalog_by_id = catalog.set_index("movie_id")
     st.subheader("Top picks for you")
+    # movies rated since the last refresh are hidden right away
+    unrated_items = [item for item in result["items"] if item["movie_id"] not in current_ratings]
     page_items, current_page, total_pages = paginate_recommendations(
-        result["items"],
+        unrated_items,
         st.session_state.get("recommended_page", 1),
     )
     st.session_state.recommended_page = current_page
