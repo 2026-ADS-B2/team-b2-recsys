@@ -5,6 +5,8 @@
 
 Pages call `load_viewer_ratings()` once at the top and `record_rating()` when a star
 rating changes; `st.session_state.movie_ratings` always holds the current viewer's ratings.
+`latest_viewer_ratings()` re-reads an account's ratings from the database (used by the
+recommendation refresh, S3 T16).
 """
 import streamlit as st
 
@@ -41,3 +43,16 @@ def record_rating(movie_id: int, rating: int, known_movie_ids=None, viewer=None,
     if viewer and not is_guest(viewer):
         save_rating(viewer["user_id"], movie_id, rating, known_movie_ids)
     ratings[movie_id] = rating
+
+
+def latest_viewer_ratings(viewer=None, session=None) -> dict:
+    """The viewer's ratings as they are right now: re-read from the database for an account
+    (it may have rated in another session), the session ratings for a guest."""
+    viewer = viewer if viewer is not None else get_viewer()
+    session = session if session is not None else st.session_state
+
+    if viewer and not is_guest(viewer):
+        session["movie_ratings"] = get_ratings(viewer["user_id"])
+        session[LOADED_FOR_KEY] = viewer["user_id"]
+        return session["movie_ratings"]
+    return session.setdefault("movie_ratings", {})

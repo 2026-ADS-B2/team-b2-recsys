@@ -1,8 +1,9 @@
-"""Recommendation requests for the movie app (Sprint 2 T11).
+"""Recommendation requests for the movie app (Sprint 2 T11, refresh in Sprint 3 T16).
 
 Kept out of movie_app.py so it can be tested without running Streamlit.
 """
 import os
+from datetime import datetime
 
 import pandas as pd
 import requests
@@ -60,3 +61,39 @@ def popular_fallback(catalog: pd.DataFrame, rated_ids, n: int = N_RECOMMENDATION
         {"movie_id": int(row.movie_id), "title": row.title, "source": "popular"}
         for row in unrated.itertuples()
     ]
+
+
+def build_recommendations(ratings: dict, catalog: pd.DataFrame, fetch=None, now=None) -> dict:
+    """Turn the viewer's current ratings ({movie_id: stars}) into a fresh recommendation result.
+
+    Asks the API for ratings-based recommendations; if the request fails, uses the existing
+    popular-movies fallback. Rated movies are never in the result. The returned dict replaces
+    the old st.session_state.recommendations:
+        items:        recommended movies, best first
+        fallback:     True if the API failed and items are popular movies
+        refreshed_at: when this result was made (ISO 8601, local time)
+        ratings:      the ratings it was made from, to tell if they changed since
+    """
+    fetch = fetch or fetch_recommendations
+    payload = [{"movie_id": int(m), "rating": int(r)} for m, r in sorted(ratings.items())]
+    try:
+        items, fallback = fetch(payload, n=N_RECOMMENDATIONS), False
+    except RecommendationError:
+        items, fallback = popular_fallback(catalog, ratings.keys(), n=N_RECOMMENDATIONS), True
+
+    rated = set(ratings)
+    return {
+        "items": [item for item in items if item["movie_id"] not in rated],
+        "fallback": fallback,
+        "refreshed_at": (now or datetime.now().astimezone()).isoformat(timespec="seconds"),
+        "ratings": {int(m): int(r) for m, r in ratings.items()},
+    }
+
+
+def format_refresh_time(refreshed_at: str, today=None) -> str:
+    """'14:05:09' for a refresh made today, '12 Dec 2026, 14:05:09' otherwise."""
+    moment = datetime.fromisoformat(refreshed_at)
+    today = today or datetime.now(moment.tzinfo).date()
+    if moment.date() == today:
+        return f"{moment:%H:%M:%S}"
+    return f"{moment:%d %b %Y, %H:%M:%S}"
