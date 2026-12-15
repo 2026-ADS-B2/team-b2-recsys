@@ -15,13 +15,25 @@ def make_catalog():
 
 def test_only_rated_movies_with_your_rating():
     out = rated_movies(make_catalog(), {2: 5, 4: 3})
-    assert list(out["movie_id"]) == [2, 4]
-    assert list(out["your_rating"]) == [5, 3]
+    assert set(out["movie_id"]) == {2, 4}
+    assert dict(zip(out["movie_id"], out["your_rating"])) == {2: 5, 4: 3}
 
 
-def test_highest_rating_first_then_popularity():
-    out = rated_movies(make_catalog(), {4: 5, 3: 2, 1: 5})
-    assert list(out["movie_id"]) == [1, 4, 3]
+def test_latest_rated_first():
+    # dict order = rating order (oldest first): 3, then 1, then 4
+    out = rated_movies(make_catalog(), {3: 2, 1: 5, 4: 5})
+    assert list(out["movie_id"]) == [4, 1, 3]
+
+
+def test_rerated_movie_moves_to_top():
+    from app.ratings_state import record_rating
+
+    session = {"movie_ratings": {}}
+    for movie_id, stars in [(1, 4), (2, 3), (3, 5), (1, 2)]:  # movie 1 is rated again last
+        record_rating(movie_id, stars, viewer={"type": "guest"}, session=session)
+    out = rated_movies(make_catalog(), session["movie_ratings"])
+    assert list(out["movie_id"]) == [1, 3, 2]
+    assert out.loc[0, "your_rating"] == 2
 
 
 def test_unknown_movie_is_skipped():

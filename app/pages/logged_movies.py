@@ -31,6 +31,6 @@ if movies.empty:
         "Rate some on the Popular movies page and they will show up here."
     )
 else:
-    st.caption(f"{len(movies)} movie{'' if len(movies) == 1 else 's'} rated · change the stars to update a rating")
+    st.caption(f"{len(movies)} movie{'' if len(movies) == 1 else 's'} rated · most recent first · change the stars to update a rating")
     # S3 T8 shared cards; the stars show and edit your saved rating
     render_movie_grid(movies, set(catalog["movie_id"]), key_prefix="logged_")
