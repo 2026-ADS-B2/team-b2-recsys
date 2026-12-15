@@ -9,6 +9,7 @@ from app.logged_movies import rated_movies
 from app.movie_card import render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from src.data.catalog import load_catalog
+from src.data.title_search import title_matches
 
 
 @st.cache_data
@@ -25,12 +26,65 @@ st.title("Rated by you")
 
 movies = rated_movies(catalog, ratings)
 
+search_query = st.text_input("Search by title", key="logged_title_search")
+filtered_movies = movies
+
+if search_query:
+    filtered_movies = movies[
+        movies["title"].map(
+            lambda title: title_matches(title, search_query)
+        )
+    ]
+
+page_size = 15
+
+if "logged_page" not in st.session_state:
+    st.session_state.logged_page = 1
+
+if st.session_state.get("logged_filter") != search_query:
+    st.session_state.logged_filter = search_query
+    st.session_state.logged_page = 1
+
+total_pages = max(
+    1,
+    (len(filtered_movies) + page_size - 1) // page_size,
+)
+st.session_state.logged_page = min(st.session_state.logged_page, total_pages)
+
+page_start = (st.session_state.logged_page - 1) * page_size
+page_movies = filtered_movies.iloc[page_start : page_start + page_size]
+
 if movies.empty:
     st.info(
         "You haven't rated any movies yet. "
         "Rate some on the Popular movies page and they will show up here."
     )
+elif filtered_movies.empty:
+    st.info("No rated movies match your search. Try changing or clearing it.")
 else:
-    st.caption(f"{len(movies)} movie{'' if len(movies) == 1 else 's'} rated · most recent first · change the stars to update a rating")
-    # S3 T8 shared cards; the stars show and edit your saved rating
-    render_movie_grid(movies, set(catalog["movie_id"]), key_prefix="logged_")
+    st.caption(
+        f"{len(filtered_movies)} movie"
+        f"{'' if len(filtered_movies) == 1 else 's'} match · "
+        "most recent first · change the stars to update a rating"
+    )
+    render_movie_grid(page_movies, set(catalog["movie_id"]), key_prefix="logged_")
+
+_, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
+
+if previous_col.button(
+    "Previous",
+    key="logged_previous",
+    disabled=st.session_state.logged_page == 1,
+):
+    st.session_state.logged_page -= 1
+    st.rerun()
+
+page_col.write(f"Page {st.session_state.logged_page} of {total_pages}")
+
+if next_col.button(
+    "Next",
+    key="logged_next",
+    disabled=st.session_state.logged_page == total_pages,
+):
+    st.session_state.logged_page += 1
+    st.rerun()
