@@ -42,6 +42,8 @@ def record_rating(movie_id: int, rating: int, known_movie_ids=None, viewer=None,
         return
     if viewer and not is_guest(viewer):
         save_rating(viewer["user_id"], movie_id, rating, known_movie_ids)
+    # move the movie to the end, so the dict stays in "last rated" order (S3 T10)
+    ratings.pop(movie_id, None)
     ratings[movie_id] = rating
 
 

@@ -32,12 +32,14 @@ def save_rating(user_id: int, movie_id: int, rating: int, known_movie_ids=None, 
     conn = connect(db_path)
     try:
         with conn:
+            # delete + insert (instead of update) gives the row a new, higher rowid,
+            # so rowid order = the order in which the movies were (last) rated (S3 T10)
             conn.execute(
-                """
-                INSERT INTO ratings (user_id, movie_id, rating) VALUES (?, ?, ?)
-                ON CONFLICT (user_id, movie_id)
-                DO UPDATE SET rating = excluded.rating, updated_at = CURRENT_TIMESTAMP
-                """,
+                "DELETE FROM ratings WHERE user_id = ? AND movie_id = ?",
+                (user_id, movie_id),
+            )
+            conn.execute(
+                "INSERT INTO ratings (user_id, movie_id, rating) VALUES (?, ?, ?)",
                 (user_id, movie_id, rating),
             )
     finally:
@@ -45,11 +47,16 @@ def save_rating(user_id: int, movie_id: int, rating: int, known_movie_ids=None, 
 
 
 def get_ratings(user_id: int, db_path=None) -> dict[int, int]:
-    """Return {movie_id: rating} for this account only."""
+    """Return {movie_id: rating} for this account only, oldest rating first.
+
+    The dict keeps the order in which movies were (last) rated, so the
+    "Rated by you" page can show the latest ones first (S3 T10).
+    Ordered by rowid: every save re-inserts the row, so it always gets the newest rowid.
+    """
     conn = connect(db_path)
     try:
         rows = conn.execute(
-            "SELECT movie_id, rating FROM ratings WHERE user_id = ? ORDER BY movie_id",
+            "SELECT movie_id, rating FROM ratings WHERE user_id = ? ORDER BY rowid",
             (user_id,),
         ).fetchall()
     finally:

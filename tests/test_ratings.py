@@ -107,3 +107,22 @@ def test_switching_account_loads_only_that_accounts_ratings(db):
     load_viewer_ratings(account(anna), session)
     session.pop("movie_ratings")  # log out clears the session ratings
     assert load_viewer_ratings(account(boris), session) == {}
+
+def test_get_ratings_keeps_rating_order(db):
+    """Oldest rating first; re-rating a movie moves it to the end (S3 T10)."""
+    anna = register_user("anna", "password123")
+    save_rating(anna, 30, 4)
+    save_rating(anna, 10, 3)
+    save_rating(anna, 20, 5)
+    save_rating(anna, 30, 1)
+
+    assert list(get_ratings(anna)) == [10, 20, 30]
+
+
+def test_quick_ratings_keep_their_order(db):
+    """Ratings saved within the same millisecond still keep the click order."""
+    anna = register_user("anna", "password123")
+    for movie_id in [2571, 356, 296, 1]:
+        save_rating(anna, movie_id, 4)
+
+    assert list(get_ratings(anna)) == [2571, 356, 296, 1]
