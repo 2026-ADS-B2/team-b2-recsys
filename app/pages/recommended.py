@@ -5,6 +5,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.movie_card import recommendation_card_data, render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from app.recommendations import format_refresh_time, paginate_recommendations
 from app.refresh import refresh_recommendations
@@ -82,24 +83,14 @@ else:
     )
     st.session_state.recommended_page = current_page
 
-    for row_start in range(0, len(page_items), 5):
-        card_columns = st.columns(5)
-        for column, item in zip(
-            card_columns, page_items[row_start : row_start + 5]
-        ):
-            with column.container(border=True):
-                movie_id = item["movie_id"]
-                if movie_id in catalog_by_id.index:
-                    st.image(
-                        catalog_by_id.at[movie_id, "image_url"],
-                        width="stretch",
-                    )
-                st.markdown(f"**{item['title']}**")
-
-                if item.get("source") == "popular":
-                    st.caption("Popular pick")
-                elif "score" in item:
-                    st.caption(f"Match score: {item['score']:.2f}")
+    # S3 T8: the shared movie card, so viewers can rate on this page too
+    cards = [recommendation_card_data(item, catalog_by_id) for item in page_items]
+    render_movie_grid(
+        [movie for movie, _ in cards],
+        set(catalog_by_id.index),
+        key_prefix="rec_",
+        notes=[note for _, note in cards],
+    )
 
     _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
 
