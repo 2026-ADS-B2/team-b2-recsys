@@ -1,4 +1,5 @@
 """Tests for refreshing recommendations from the current ratings (Sprint 3 T16)."""
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
@@ -137,7 +138,12 @@ def app(tmp_path, monkeypatch):
 
 
 def shown_titles(at):
-    return [m.value.strip("*") for m in at.markdown if m.value.startswith("**Movie")]
+    # the shared movie card (S3 T8) adds the year: "Movie 3 (2003)" -> "Movie 3"
+    return [
+        re.sub(r" \(\d{4}\)$", "", m.value.strip("*"))
+        for m in at.markdown
+        if m.value.startswith("**Movie")
+    ]
 
 
 def captions(at):
