@@ -60,8 +60,11 @@ def imdb_link(url):
     return None if is_missing(url) else str(url)
 
 
-def render_movie_card(movie, known_movie_ids=None, key_prefix: str = "") -> None:
-    """Draw one movie card. `movie` is a catalog row (pandas Series) or a dict."""
+def render_movie_card(movie, known_movie_ids=None, key_prefix: str = "", note: str | None = None) -> None:
+    """Draw one movie card. `movie` is a catalog row (pandas Series) or a dict.
+
+    `note` is an optional extra line, e.g. the match score on the Recommended page.
+    """
     movie = dict(movie)
     movie_id = movie.get("movie_id")
 
@@ -69,6 +72,8 @@ def render_movie_card(movie, known_movie_ids=None, key_prefix: str = "") -> None
         st.image(poster_url(movie.get("image_url")), width="stretch")
         st.markdown(f"**{normalize_title(movie.get('title'), movie.get('year'))}**")
         st.caption(rating_summary(movie.get("mean_rating"), movie.get("n_ratings")))
+        if note:
+            st.caption(note)
 
         if not is_missing(movie_id):
             movie_id = int(movie_id)
@@ -88,11 +93,38 @@ def render_movie_card(movie, known_movie_ids=None, key_prefix: str = "") -> None
             st.link_button("View on IMDb", link)
 
 
-def render_movie_grid(movies: pd.DataFrame, known_movie_ids=None, key_prefix: str = "", per_row: int = 5) -> None:
-    """Draw movies as rows of shared cards."""
+def render_movie_grid(movies, known_movie_ids=None, key_prefix: str = "", per_row: int = 5, notes=None) -> None:
+    """Draw movies (a DataFrame or a list of dicts) as rows of shared cards.
+
+    `notes` is an optional list with one extra line per movie (or None).
+    """
+    if isinstance(movies, pd.DataFrame):
+        movies = [row for _, row in movies.iterrows()]
+    notes = notes if notes is not None else [None] * len(movies)
     for row_start in range(0, len(movies), per_row):
         columns = st.columns(per_row)
-        rows = movies.iloc[row_start : row_start + per_row].iterrows()
-        for column, (_, movie) in zip(columns, rows):
+        row = zip(movies[row_start : row_start + per_row], notes[row_start : row_start + per_row])
+        for column, (movie, note) in zip(columns, row):
             with column:
-                render_movie_card(movie, known_movie_ids, key_prefix)
+                render_movie_card(movie, known_movie_ids, key_prefix, note)
+
+
+def recommendation_card_data(item: dict, catalog_by_id: pd.DataFrame) -> tuple[dict, str | None]:
+    """Turn one API recommendation into (card fields, note) for the shared card.
+
+    Card fields come from the catalog when the movie is there (poster, ratings,
+    IMDb link); otherwise only what the API sent. The note is the match score
+    or "Popular pick".
+    """
+    movie = {"movie_id": item.get("movie_id"), "title": item.get("title")}
+    movie_id = item.get("movie_id")
+    if movie_id in catalog_by_id.index:
+        movie = {**catalog_by_id.loc[movie_id].to_dict(), "movie_id": movie_id}
+
+    if item.get("source") == "popular":
+        note = "Popular pick"
+    elif item.get("score") is not None:
+        note = f"Match score: {item['score']:.2f}"
+    else:
+        note = None
+    return movie, note

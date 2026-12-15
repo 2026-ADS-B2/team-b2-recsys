@@ -80,3 +80,22 @@ def test_card_renders_full_movie():
     assert not at.exception
     assert any("The Matrix (1999)" in m.value for m in at.markdown)
     assert any("278 ratings" in c.value for c in at.caption)
+
+
+def test_recommendation_uses_catalog_fields_and_match_score():
+    import pandas as pd
+    from app.movie_card import recommendation_card_data
+
+    catalog_by_id = pd.DataFrame({
+        "movie_id": [2571], "title": ["Matrix, The"], "year": [1999],
+        "mean_rating": [4.19], "n_ratings": [278],
+        "imdb_url": ["https://www.imdb.com/title/tt0133093/"],
+    }).set_index("movie_id")
+
+    movie, note = recommendation_card_data({"movie_id": 2571, "title": "Matrix, The", "score": 0.873}, catalog_by_id)
+    assert movie["n_ratings"] == 278 and movie["movie_id"] == 2571
+    assert note == "Match score: 0.87"
+
+    movie, note = recommendation_card_data({"movie_id": 1, "title": "Toy Story", "source": "popular"}, catalog_by_id)
+    assert movie == {"movie_id": 1, "title": "Toy Story"}
+    assert note == "Popular pick"
