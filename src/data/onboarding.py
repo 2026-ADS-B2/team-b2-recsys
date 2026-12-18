@@ -6,9 +6,10 @@ from every genre instead of only the most popular ones (Action, Drama).
 import pandas as pd
 
 from src.data.catalog import load_catalog
+from src.data.title_search import title_matches
 
 
-def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30) -> pd.DataFrame:
+def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30, query: str = "") -> pd.DataFrame:
     """Return up to n distinct movies, picked round-robin across genres.
 
     1. Genres are sorted alphabetically.
@@ -50,9 +51,16 @@ def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30) -> pd.DataFrame
 
     # Step 5: show the picked movies in overall popularity order
     result = catalog[catalog["movie_id"].isin(selected)]
-    return result.sort_values("popularity_rank").reset_index(drop=True)
+    result = result.sort_values("popularity_rank").reset_index(drop=True)
+
+    if query:
+        result = result[
+            result["title"].map(lambda title: title_matches(title, query))
+        ]
+
+    return result.reset_index(drop=True)
 
 
-def load_onboarding_movies(n: int = 30) -> pd.DataFrame:
+def load_onboarding_movies(n: int = 30, query: str = "") -> pd.DataFrame:
     """Convenience wrapper used by the app: read the catalog and pick n movies."""
-    return select_onboarding_movies(load_catalog(), n=n)
+    return select_onboarding_movies(load_catalog(), n=n, query=query)

@@ -47,3 +47,14 @@ def test_reproducible():
     a = select_onboarding_movies(make_catalog(), n=5)
     b = select_onboarding_movies(make_catalog(), n=5)
     pd.testing.assert_frame_equal(a, b)
+
+
+def test_title_search_filters_only_selected_onboarding_movies():
+    catalog = make_catalog()
+    catalog["title"] = [f"Film {movie_id}" for movie_id in catalog["movie_id"]]
+
+    matches_choice = select_onboarding_movies(catalog, n=5, query="fIlM 1")
+    outside_choices = select_onboarding_movies(catalog, n=5, query="film 2")
+
+    assert list(matches_choice["movie_id"]) == [1]
+    assert outside_choices.empty

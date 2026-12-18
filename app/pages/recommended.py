@@ -10,6 +10,7 @@ from app.ratings_state import load_viewer_ratings
 from app.recommendations import format_refresh_time, paginate_recommendations
 from app.refresh import refresh_recommendations
 from src.data.catalog import load_catalog
+from src.data.title_search import title_matches
 
 
 @st.cache_data
@@ -76,38 +77,54 @@ else:
     catalog_by_id = catalog.set_index("movie_id")
     st.subheader("Top picks for you")
     # movies rated since the last refresh are hidden right away
-    unrated_items = [item for item in result["items"] if item["movie_id"] not in current_ratings]
-    page_items, current_page, total_pages = paginate_recommendations(
-        unrated_items,
-        st.session_state.get("recommended_page", 1),
-    )
-    st.session_state.recommended_page = current_page
+    search_query = st.text_input("Search by title", key="recommended_title_search")
 
-    # S3 T8: the shared movie card, so viewers can rate on this page too
-    cards = [recommendation_card_data(item, catalog_by_id) for item in page_items]
-    render_movie_grid(
-        [movie for movie, _ in cards],
-        set(catalog_by_id.index),
-        key_prefix="rec_",
-        notes=[note for _, note in cards],
-    )
+    if st.session_state.get("recommended_search_query") != search_query:
+        st.session_state.recommended_search_query = search_query
+        st.session_state.recommended_page = 1
 
-    _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
+    unrated_items = [
+        item for item in result["items"]
+        if item["movie_id"] not in current_ratings
+    ]
+    filtered_items = [
+        item for item in unrated_items
+        if title_matches(item.get("title"), search_query)
+    ]
 
-    if previous_col.button(
-        "Previous",
-        key="recommended_previous",
-        disabled=current_page == 1,
-    ):
-        st.session_state.recommended_page = current_page - 1
-        st.rerun()
+    if not filtered_items:
+        st.info("No recommendations match your search. Try changing or clearing it.")
+    else:
+        page_items, current_page, total_pages = paginate_recommendations(
+            filtered_items,
+            st.session_state.get("recommended_page", 1),
+        )
+        st.session_state.recommended_page = current_page
 
-    page_col.write(f"Page {current_page} of {total_pages}")
+        cards = [recommendation_card_data(item, catalog_by_id) for item in page_items]
+        render_movie_grid(
+            [movie for movie, _ in cards],
+            set(catalog_by_id.index),
+            key_prefix="rec_",
+            notes=[note for _, note in cards],
+        )
 
-    if next_col.button(
-        "Next",
-        key="recommended_next",
-        disabled=current_page == total_pages,
-    ):
-        st.session_state.recommended_page = current_page + 1
-        st.rerun()
+        _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
+
+        if previous_col.button(
+            "Previous",
+            key="recommended_previous",
+            disabled=current_page == 1,
+        ):
+            st.session_state.recommended_page = current_page - 1
+            st.rerun()
+
+        page_col.write(f"Page {current_page} of {total_pages}")
+
+        if next_col.button(
+            "Next",
+            key="recommended_next",
+            disabled=current_page == total_pages,
+        ):
+            st.session_state.recommended_page = current_page + 1
+            st.rerun()

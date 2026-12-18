@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app.movie_card import render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from src.data.catalog import load_catalog
+from src.data.title_search import title_matches
 
 
 @st.cache_data
@@ -25,7 +26,7 @@ st.title("Popular movies")
 
 st.subheader("Browse movies")
 
-search_query = st.text_input("Search by title")
+search_query = st.text_input("Search by title", key="popular_title_search")
 
 available_genres = sorted(
     {
@@ -41,11 +42,8 @@ filtered_catalog = catalog
 
 if search_query:
     filtered_catalog = filtered_catalog[
-        filtered_catalog["title"].str.contains(
-            search_query,
-            case=False,
-            na=False,
-            regex=False,
+        filtered_catalog["title"].map(
+            lambda title: title_matches(title, search_query)
         )
     ]
 
