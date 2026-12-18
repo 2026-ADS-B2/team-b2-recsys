@@ -10,7 +10,7 @@ from src.data.movie_filters import filter_movies
 
 
 def select_onboarding_movies(
-    catalog: pd.DataFrame, n: int = 30, query: str = "", genres=()
+    catalog: pd.DataFrame, n: int = 30, query: str = "", genres=(), year=None
 ) -> pd.DataFrame:
     """Return up to n distinct movies, picked round-robin across genres.
 
@@ -20,7 +20,7 @@ def select_onboarding_movies(
     4. Stop at n movies, or when no genre has movies left.
     5. The result is returned in overall popularity order.
 
-    `query` and `genres` (S3 T11, T12) only filter this fixed selection: they never change
+    `query`, `genres` and `year` (S3 T11-T13) only filter this fixed selection: they never change
     which movies are picked. See src/data/movie_filters.py for the filter rules.
     """
     # Step 1 + 2: for every genre, a list of movie_ids from most to least popular
@@ -58,11 +58,11 @@ def select_onboarding_movies(
     result = catalog[catalog["movie_id"].isin(selected)]
     result = result.sort_values("popularity_rank").reset_index(drop=True)
 
-    result = filter_movies(result, query, genres)
+    result = filter_movies(result, query, genres, year)
 
     return result.reset_index(drop=True)
 
 
-def load_onboarding_movies(n: int = 30, query: str = "", genres=()) -> pd.DataFrame:
+def load_onboarding_movies(n: int = 30, query: str = "", genres=(), year=None) -> pd.DataFrame:
     """Convenience wrapper used by the app: read the catalog and pick n movies."""
-    return select_onboarding_movies(load_catalog(), n=n, query=query, genres=genres)
+    return select_onboarding_movies(load_catalog(), n=n, query=query, genres=genres, year=year)

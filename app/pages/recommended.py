@@ -10,8 +10,9 @@ from app.movie_card import recommendation_card_data, render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from app.recommendations import format_refresh_time, paginate_recommendations
 from app.refresh import refresh_recommendations
+from app.year_filter import year_select
 from src.data.catalog import load_catalog
-from src.data.movie_filters import available_genres, filter_items
+from src.data.movie_filters import available_genres, available_years, filter_items
 
 
 @st.cache_data
@@ -84,22 +85,33 @@ else:
         item for item in result["items"]
         if item["movie_id"] not in current_ratings
     ]
-    # S3 T12: genre choices come from the current recommendations only
+    # S3 T12/T13: genre and year choices come from the current recommendations only
     genres_by_id = catalog_by_id["genres"]
-    selected_genres = genre_select(
-        available_genres(genres_by_id.get(item["movie_id"]) for item in unrated_items),
-        key="recommended_genres",
-    )
+    years_by_id = catalog_by_id["year"]
+    genre_col, year_col = st.columns([3, 1])
+    with genre_col:
+        selected_genres = genre_select(
+            available_genres(genres_by_id.get(item["movie_id"]) for item in unrated_items),
+            key="recommended_genres",
+        )
+    with year_col:
+        selected_year = year_select(
+            available_years(years_by_id.get(item["movie_id"]) for item in unrated_items),
+            key="recommended_year",
+        )
 
-    current_filters = (search_query, tuple(sorted(selected_genres)))
+    current_filters = (search_query, tuple(sorted(selected_genres)), selected_year)
     if st.session_state.get("recommended_search_query") != current_filters:
         st.session_state.recommended_search_query = current_filters
         st.session_state.recommended_page = 1
 
-    filtered_items = filter_items(unrated_items, genres_by_id, search_query, selected_genres)
+    filtered_items = filter_items(
+        unrated_items, genres_by_id, search_query, selected_genres,
+        year=selected_year, years_by_id=years_by_id,
+    )
 
     if not filtered_items:
-        st.info("No recommendations match your search and genre filters. Try changing or clearing them.")
+        st.info("No recommendations match your search, genre and year filters. Try changing or clearing them.")
     else:
         page_items, current_page, total_pages = paginate_recommendations(
             filtered_items,
