@@ -284,12 +284,21 @@ After **Log in** or **Continue as guest**, a new viewer first sees the **Welcome
 4. **Continue** stays disabled until at least 5 distinct movies are rated. Then it opens the app
    (Recommended, Popular movies, Rated by you).
 
-Ratings made on the Welcome screen are stored like all other ratings (see below). Leaving guest mode
-or logging out starts the flow again.
+**Continue** (`finish_onboarding()` in `app/onboarding_screen.py`, `src/storage/onboarding.py`):
 
-Current limit: whether onboarding is done is kept for the browser session only. Saving it for
-accounts, skipping the screen for returning accounts and requesting the first recommendations
-after **Continue** are Sprint 3 T15 (`finish_onboarding()` in `app/onboarding_screen.py`).
+| | Registered account | Guest |
+|---|---|---|
+| Onboarding ratings | saved in the `ratings` table (each star click saves; Continue saves any that are missing and reads them back) | kept in the browser session only |
+| "Onboarding done" | `users.onboarding_completed = 1`, set **only after** at least 5 ratings are saved | this browser session only |
+| Next login / next visit | skips the Welcome screen and opens Recommended | Welcome screen again after leaving guest mode |
+| Save fails | stays on the Welcome screen with an error; can try again | — |
+
+After a successful Continue the app asks the recommendation API for the first list, using the
+onboarding ratings, and opens **Recommended**. Rated movies are never in that list. If the API is
+unavailable, the viewer gets the usual fallback: **Popular movies** with a warning.
+
+**Entry flow in short:** entry screen (log in / create account / guest) → Welcome screen
+(new viewers only, rate 5+) → Continue → Recommended.
 
 ## Saved ratings: account vs guest
 

@@ -87,6 +87,11 @@ def test_continue_needs_five_distinct_rated_movies():
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr("src.storage.database.DB_PATH", tmp_path / "ui.db")
     monkeypatch.setattr("src.data.catalog.load_catalog", lambda *a, **k: make_catalog())
+    # Continue requests recommendations (S3 T15): never call a real API from tests
+    monkeypatch.setattr(
+        "app.recommendations.fetch_recommendations",
+        lambda ratings, n=100, **k: [{"movie_id": 40, "title": "Movie 40", "score": 0.9, "source": "knn"}],
+    )
     st.cache_data.clear()                    # the pages cache the catalog for the whole process
     at = AppTest.from_file("../app/movie_app.py", default_timeout=30)
     at.session_state.viewer = {"type": "guest"}

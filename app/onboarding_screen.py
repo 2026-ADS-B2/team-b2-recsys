@@ -6,14 +6,22 @@ title search, genre/year filters (S3 T11-T13), sorting and pages, and rates with
 shared card stars (S3 T8). Continue stays disabled until at
 least five distinct movies are rated.
 
-Continue marks onboarding as done for this session and opens the app. Saving the
-"onboarding done" state for accounts, requesting the first recommendations and skipping
-onboarding for returning accounts are S3 T15 (see `finish_onboarding`).
+Continue (S3 T15, `finish_onboarding`):
+* account: the ratings are saved and read back from the database; only then is onboarding
+  marked complete in the database, so the account skips this screen at the next login.
+  If saving fails, the viewer stays here and sees an error.
+* guest: the ratings stay in the session; onboarding is complete for this session only.
+Then the app requests the first recommendations from these ratings and opens Recommended
+(`movie_app.py`, via FIRST_RECOMMENDATIONS_KEY).
 """
+import sqlite3
+
 import streamlit as st
 
+from app.auth import get_viewer, is_guest
 from app.genre_filter import genre_select
 from app.movie_card import render_movie_grid
+from app.ratings_state import LOADED_FOR_KEY
 from app.year_filter import year_select
 from src.data.movie_filters import available_genres, available_years, filter_movies
 from src.data.onboarding import (
@@ -23,9 +31,14 @@ from src.data.onboarding import (
     onboarding_progress,
     sort_onboarding_movies,
 )
+from src.storage.onboarding import OnboardingError, complete_onboarding
+from src.storage.ratings import RatingError
 
 COMPLETE_KEY = "onboarding_complete"
 PAGE_KEY = "onboarding_page"
+ERROR_KEY = "onboarding_error"
+FIRST_RECOMMENDATIONS_KEY = "_first_recommendations_pending"
+SAVE_ERROR = "Your ratings could not be saved, so you cannot continue yet. Please try again."
 PAGE_SIZE = 15
 WELCOME = (
     "Welcome to the Movie Recommender! First, rate at least "
@@ -37,13 +50,35 @@ def onboarding_done() -> bool:
     return bool(st.session_state.get(COMPLETE_KEY))
 
 
-def finish_onboarding() -> None:
-    """Continue: leave onboarding and open the app.
+def finish_onboarding(known_movie_ids=None, viewer=None, session=None) -> bool:
+    """Continue: save the onboarding, then let the viewer into the app.
 
-    S3 T15 extends this: mark onboarding complete for accounts after the ratings are saved,
-    request the first recommendations and open the Recommended page.
+    Returns True if the viewer may enter. On a failed save it returns False, leaves
+    onboarding incomplete and puts a message in session[ERROR_KEY].
     """
-    st.session_state[COMPLETE_KEY] = True
+    viewer = viewer if viewer is not None else get_viewer()
+    session = session if session is not None else st.session_state
+    ratings = session.get("movie_ratings", {})
+
+    if viewer and not is_guest(viewer):
+        try:
+            saved = complete_onboarding(viewer["user_id"], ratings, known_movie_ids)
+        except OnboardingError as error:
+            session[ERROR_KEY] = str(error)
+            return False
+        except (RatingError, sqlite3.Error):
+            session[ERROR_KEY] = SAVE_ERROR
+            return False
+        session["movie_ratings"] = saved          # exactly what is in the database
+        session[LOADED_FOR_KEY] = viewer["user_id"]
+    elif onboarding_progress(ratings)[1] is False:
+        session[ERROR_KEY] = f"Please rate at least {MIN_RATINGS} movies first."
+        return False
+
+    session.pop(ERROR_KEY, None)
+    session[COMPLETE_KEY] = True
+    session[FIRST_RECOMMENDATIONS_KEY] = True     # movie_app.py requests them and opens Recommended
+    return True
 
 
 def render_onboarding(catalog) -> None:
@@ -53,6 +88,9 @@ def render_onboarding(catalog) -> None:
 
     st.title("Welcome! 🎬")
     st.markdown(f"#### {WELCOME}")
+
+    if st.session_state.get(ERROR_KEY):
+        st.error(st.session_state[ERROR_KEY])
 
     # Filled in after the cards are drawn, so the count includes a star clicked in this run.
     progress_area = st.container()
@@ -115,5 +153,5 @@ def render_onboarding(catalog) -> None:
             width="stretch",
             disabled=not can_continue,
         ):
-            finish_onboarding()
+            finish_onboarding(known_movie_ids)
             st.rerun()
