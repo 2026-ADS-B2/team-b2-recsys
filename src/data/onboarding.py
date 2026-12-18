@@ -63,6 +63,30 @@ def select_onboarding_movies(
     return result.reset_index(drop=True)
 
 
+MIN_RATINGS = 5  # S3 T14: ratings needed before Continue
+
+# S3 T14: sort choices on the onboarding screen -> (columns, ascending)
+SORT_OPTIONS = {
+    "Most popular": (["popularity_rank", "movie_id"], [True, True]),
+    "Highest average rating": (["mean_rating", "n_ratings", "movie_id"], [False, False, True]),
+}
+
+
+def sort_onboarding_movies(movies: pd.DataFrame, sort_by: str = "Most popular") -> pd.DataFrame:
+    """Order the onboarding movies by popularity (default) or by highest average rating.
+
+    Ties are broken by number of ratings and movie_id, so the order is always the same.
+    """
+    columns, ascending = SORT_OPTIONS[sort_by]
+    return movies.sort_values(columns, ascending=ascending, kind="stable").reset_index(drop=True)
+
+
+def onboarding_progress(ratings: dict, minimum: int = MIN_RATINGS) -> tuple[int, bool]:
+    """(number of distinct rated movies, True if the viewer may continue)."""
+    count = len({int(movie_id) for movie_id in ratings})
+    return count, count >= minimum
+
+
 def load_onboarding_movies(n: int = 30, query: str = "", genres=(), year=None) -> pd.DataFrame:
     """Convenience wrapper used by the app: read the catalog and pick n movies."""
     return select_onboarding_movies(load_catalog(), n=n, query=query, genres=genres, year=year)

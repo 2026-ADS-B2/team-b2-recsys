@@ -132,6 +132,7 @@ def app(tmp_path, monkeypatch):
 
     at = AppTest.from_file("../app/movie_app.py", default_timeout=30)
     at.session_state.viewer = {"type": "guest"}
+    at.session_state.onboarding_complete = True   # S3 T14: skip the first-use screen
     at.session_state.movie_ratings = {1: 5, 2: 4}
     at.api = api
     return at.run()
