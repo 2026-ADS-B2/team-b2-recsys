@@ -51,6 +51,8 @@ def _start_account_session(user) -> None:
     }
     # Only this account's data may be loaded from here on. Saved ratings are read from
     # the database by the rating storage code (S3 T5) using viewer["user_id"].
+    # S3 T15: an account that finished onboarding before skips the Welcome screen.
+    st.session_state["onboarding_complete"] = bool(user.onboarding_completed)
 
 
 def _start_guest_session() -> None:

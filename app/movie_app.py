@@ -6,7 +6,11 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
-from app.onboarding_screen import onboarding_done, render_onboarding
+from app.onboarding_screen import (
+    FIRST_RECOMMENDATIONS_KEY,
+    onboarding_done,
+    render_onboarding,
+)
 from app.ratings_state import load_viewer_ratings
 from app.refresh import refresh_recommendations
 from src.data.catalog import load_catalog
@@ -58,6 +62,11 @@ selected_page = st.navigation(
     ],
     position="sidebar",
 )
+
+# S3 T15: right after onboarding, request the first recommendations and open Recommended
+# (or Popular movies with a warning if the service is down).
+if st.session_state.pop(FIRST_RECOMMENDATIONS_KEY, False):
+    refresh_recommendations(catalog)
 
 # S3 T16: refresh from the viewer's latest ratings (also on the Recommended page).
 if st.sidebar.button(
