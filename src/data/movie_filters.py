@@ -1,12 +1,17 @@
-"""Shared filters for every movie list (Sprint 3 T12, title search from T11).
+"""Shared filters for every movie list (Sprint 3 T11 title, T12 genre, T13 year).
 
 The same rules apply on Popular movies, Recommended, Rated by you and onboarding.
-Filters run in this order; each one only removes movies, never adds or reorders them:
+Filters run in this order; each one only removes movies, never adds or reorders them,
+so the result is the same whatever the order (it is fixed here to keep it simple):
 
 1. title search (`title_matches`): literal, case-insensitive substring
 2. genre: with several genres selected, a movie is kept if it has ANY of them (OR)
+3. year: one year; only movies with exactly that year are kept. Movies with an unknown
+   year are hidden while a year is selected. The year is the catalog's `year` field
+   (from the MovieLens title), not an exact release date.
 
-With no search text and no genres selected the list is unchanged.
+With no search text, no genres and no year selected the list is unchanged; clearing a
+filter brings back everything the other filters still allow.
 """
 from collections.abc import Iterable
 
@@ -29,31 +34,66 @@ def available_genres(genre_lists: Iterable) -> list[str]:
     return sorted({genre for genres in genre_lists for genre in movie_genres(genres)})
 
 
+def movie_year(year) -> int | None:
+    """A movie's year as an int, or None if it is unknown."""
+    if year is None or pd.isna(year):
+        return None
+    return int(year)
+
+
+def available_years(years: Iterable) -> list[int]:
+    """The known years in this list of movies, newest first, for the year choices."""
+    return sorted({y for y in map(movie_year, years) if y is not None}, reverse=True)
+
+
+def year_matches(year, selected: int | None) -> bool:
+    """True if no year is selected or the movie has exactly that (known) year."""
+    if selected is None:
+        return True
+    return movie_year(year) == int(selected)
+
+
 def genre_matches(genres, selected: Iterable[str]) -> bool:
     """True if nothing is selected or the movie has at least one selected genre."""
     selected = set(selected)
     return not selected or bool(selected & set(movie_genres(genres)))
 
 
-def filter_movies(movies: pd.DataFrame, query: str = "", genres: Iterable[str] = ()) -> pd.DataFrame:
-    """Apply title search, then the genre filter, to a DataFrame with title and genres columns."""
+def filter_movies(
+    movies: pd.DataFrame, query: str = "", genres: Iterable[str] = (), year: int | None = None
+) -> pd.DataFrame:
+    """Apply title search, genre and year filters (in that order) to a DataFrame
+    with title, genres and year columns. A column is only read when its filter is active."""
     genres = list(genres)
     if query:
         movies = movies[movies["title"].map(lambda title: title_matches(title, query)).astype(bool)]
     if genres:
         movies = movies[movies["genres"].map(lambda g: genre_matches(g, genres)).astype(bool)]
+    if year is not None:
+        movies = movies[movies["year"].map(lambda y: year_matches(y, year)).astype(bool)]
     return movies
 
 
-def filter_items(items: list[dict], genres_by_id, query: str = "", genres: Iterable[str] = ()) -> list[dict]:
+def filter_items(
+    items: list[dict],
+    genres_by_id,
+    query: str = "",
+    genres: Iterable[str] = (),
+    year: int | None = None,
+    years_by_id=None,
+) -> list[dict]:
     """The same filters for a list of API items ({movie_id, title, ...}).
 
-    `genres_by_id` maps movie_id -> genres (e.g. the catalog's genres column indexed by
-    movie_id); a movie that is not in it has no genres, so it is hidden while a genre is selected.
+    `genres_by_id` and `years_by_id` map movie_id -> genres / year (e.g. the catalog's columns
+    indexed by movie_id). A movie that is not in them has no genres and an unknown year, so it
+    is hidden while a genre or a year is selected.
     """
     genres = list(genres)
+    if year is not None and years_by_id is None:
+        raise ValueError("years_by_id is needed to filter by year")
     return [
         item for item in items
         if title_matches(item.get("title"), query)
         and (not genres or genre_matches(genres_by_id.get(item["movie_id"]), genres))
+        and (year is None or year_matches(years_by_id.get(item["movie_id"]), year))
     ]
