@@ -7,7 +7,12 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from src.data.onboarding import onboarding_progress, sort_onboarding_movies
+from src.data.onboarding import (
+    HIGHEST_RATED,
+    onboarding_movies,
+    onboarding_progress,
+    sort_onboarding_movies,
+)
 
 GENRES = ["Action", "Comedy", "Drama", "Horror", "Romance", "Sci-Fi", "Western"]
 
@@ -45,8 +50,28 @@ def test_sort_by_highest_average_rating_breaks_ties_by_number_of_ratings():
         "mean_rating": [3.5, 4.8, 4.8, 2.0],
         "n_ratings": [500, 10, 90, 300],
     })
-    out = sort_onboarding_movies(movies, "Highest average rating")
+    out = sort_onboarding_movies(movies, HIGHEST_RATED)
     assert list(out["movie_id"]) == [3, 2, 1, 4]
+
+
+def test_highest_average_rating_puts_movies_with_few_ratings_last():
+    movies = pd.DataFrame({
+        "movie_id": [1, 2, 3],
+        "popularity_rank": [1, 2, 3],
+        "mean_rating": [5.0, 3.9, 4.2],
+        "n_ratings": [2, 150, 40],          # movie 1: a 5.0 from only two ratings
+    })
+    assert list(sort_onboarding_movies(movies, HIGHEST_RATED)["movie_id"]) == [3, 2, 1]
+
+
+def test_onboarding_keeps_the_whole_catalog_with_the_picks_first():
+    movies = sort_onboarding_movies(onboarding_movies(make_catalog()))
+
+    assert len(movies) == 40                                     # nothing is cut off
+    assert movies["onboarding_pick"].sum() == 30
+    assert movies["onboarding_pick"].head(30).all()              # the 30 picks come first
+    # picks are round-robin over genres, so pick 35 comes before non-picks 30-34
+    assert list(movies["movie_id"].iloc[27:32]) == [28, 29, 35, 30, 31]
 
 
 def test_continue_needs_five_distinct_rated_movies():
@@ -96,12 +121,19 @@ def test_screen_shows_the_selection_most_popular_first_with_pages(app):
     assert len(titles) == 15                                     # first page of 30
     ranks = [int(t.split()[-1]) for t in titles]
     assert ranks == sorted(ranks)
-    assert any("30 of 30 movies" in c.value for c in app.caption)
+    assert any("40 movies · page 1 of 3 · the first 30 are popular picks" in c.value
+               for c in app.caption)
 
     app.button(key="onboarding_next").click()
     app = app.run()
     assert len(card_titles(app)) == 15
     assert not set(card_titles(app)) & set(titles)
+
+
+def test_search_finds_movies_outside_the_popular_picks(app):
+    app.text_input(key="onboarding_title_search").set_value("Movie 38")
+    app = app.run()
+    assert card_titles(app) == ["Movie 38"]                      # 38 is not one of the 30 picks
 
 
 def test_sorting_and_filters_work_on_the_selection(app):

@@ -1,8 +1,9 @@
 """First-use rating screen (Sprint 3 T14).
 
 A new viewer (account or guest) first sees the genre-balanced onboarding movies (S3 T9),
-can browse them with title search, genre/year filters (S3 T11-T13), sorting and pages,
-and rates them with the shared card stars (S3 T8). Continue stays disabled until at
+followed by the rest of the catalog, so any movie can be found. The viewer browses with
+title search, genre/year filters (S3 T11-T13), sorting and pages, and rates with the
+shared card stars (S3 T8). Continue stays disabled until at
 least five distinct movies are rated.
 
 Continue marks onboarding as done for this session and opens the app. Saving the
@@ -18,8 +19,8 @@ from src.data.movie_filters import available_genres, available_years, filter_mov
 from src.data.onboarding import (
     MIN_RATINGS,
     SORT_OPTIONS,
+    onboarding_movies,
     onboarding_progress,
-    select_onboarding_movies,
     sort_onboarding_movies,
 )
 
@@ -48,7 +49,7 @@ def finish_onboarding() -> None:
 def render_onboarding(catalog) -> None:
     """Draw the onboarding screen for the current viewer."""
     known_movie_ids = set(catalog["movie_id"])
-    selection = select_onboarding_movies(catalog)
+    selection = onboarding_movies(catalog)
 
     st.title("Welcome! 🎬")
     st.markdown(f"#### {WELCOME}")
@@ -63,7 +64,7 @@ def render_onboarding(catalog) -> None:
     with year_col:
         selected_year = year_select(available_years(selection["year"]), key="onboarding_year")
     with sort_col:
-        sort_by = st.selectbox("Sort by", list(SORT_OPTIONS), key="onboarding_sort")
+        sort_by = st.selectbox("Sort by", SORT_OPTIONS, key="onboarding_sort")
 
     movies = sort_onboarding_movies(
         filter_movies(selection, search_query, selected_genres, selected_year), sort_by
@@ -82,7 +83,12 @@ def render_onboarding(catalog) -> None:
     if movies.empty:
         st.info("No movies match your search, genre and year filters. Try changing or clearing them.")
     else:
-        st.caption(f"{len(movies)} of {len(selection)} movies · page {page} of {total_pages}")
+        picks = int(selection["onboarding_pick"].sum())
+        st.caption(
+            f"{len(movies):,} movie{'' if len(movies) == 1 else 's'} · page {page} of {total_pages:,}"
+            + (f" · the first {picks} are popular picks from every genre"
+               if sort_by == SORT_OPTIONS[0] and len(movies) == len(selection) else "")
+        )
         render_movie_grid(page_movies, known_movie_ids)
 
         _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])

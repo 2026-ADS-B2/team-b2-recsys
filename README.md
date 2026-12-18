@@ -273,11 +273,12 @@ After **Log in** or **Continue as guest**, a new viewer first sees the **Welcome
 (`app/onboarding_screen.py`). It says: "Welcome to the Movie Recommender! First, rate at least
 5 movies so that we know what you're into!"
 
-1. The screen shows 30 genre-balanced movies (`select_onboarding_movies()` in
-   `src/data/onboarding.py`), most popular first, 15 per page.
-2. The viewer can search by title, filter by genre and year, sort by **Most popular** or
-   **Highest average rating**, and move between pages. These controls only change the view of
-   the same 30 movies.
+1. The screen lists the whole catalog, 15 movies per page. The first 30 are genre-balanced
+   popular picks (`select_onboarding_movies()` in `src/data/onboarding.py`); all other movies
+   follow in popularity order. So a viewer can also find and rate a movie they know.
+2. The viewer can search by title, filter by genre and year, and sort by **Popular picks first**
+   (default) or **Highest average rating**, and move between pages. Highest average rating puts
+   movies with fewer than 10 ratings last, because one or two ratings are not a reliable average.
 3. The viewer rates movies with the stars on the shared movie cards. A progress bar shows
    "*n* of 5 movies rated". Only distinct movies count; changing a rating does not add one.
 4. **Continue** stays disabled until at least 5 distinct movies are rated. Then it opens the app

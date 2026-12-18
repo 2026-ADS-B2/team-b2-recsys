@@ -65,20 +65,44 @@ def select_onboarding_movies(
 
 MIN_RATINGS = 5  # S3 T14: ratings needed before Continue
 
-# S3 T14: sort choices on the onboarding screen -> (columns, ascending)
-SORT_OPTIONS = {
-    "Most popular": (["popularity_rank", "movie_id"], [True, True]),
-    "Highest average rating": (["mean_rating", "n_ratings", "movie_id"], [False, False, True]),
-}
+POPULAR_PICKS_FIRST = "Popular picks first"
+HIGHEST_RATED = "Highest average rating"
+SORT_OPTIONS = [POPULAR_PICKS_FIRST, HIGHEST_RATED]  # S3 T14: sort choices on the onboarding screen
+MIN_RATINGS_FOR_AVERAGE = 10  # fewer ratings: average too noisy to rank first
 
 
-def sort_onboarding_movies(movies: pd.DataFrame, sort_by: str = "Most popular") -> pd.DataFrame:
-    """Order the onboarding movies by popularity (default) or by highest average rating.
+def onboarding_movies(catalog: pd.DataFrame, n: int = 30) -> pd.DataFrame:
+    """The whole catalog for the onboarding screen, with an `onboarding_pick` column.
 
-    Ties are broken by number of ratings and movie_id, so the order is always the same.
+    `onboarding_pick` is True for the n genre-balanced movies of select_onboarding_movies().
+    All movies stay in the list, so a viewer can search for any movie (S3 T14).
     """
-    columns, ascending = SORT_OPTIONS[sort_by]
-    return movies.sort_values(columns, ascending=ascending, kind="stable").reset_index(drop=True)
+    picks = set(select_onboarding_movies(catalog, n)["movie_id"])
+    return catalog.assign(onboarding_pick=catalog["movie_id"].isin(picks))
+
+
+def sort_onboarding_movies(movies: pd.DataFrame, sort_by: str = POPULAR_PICKS_FIRST) -> pd.DataFrame:
+    """Order the onboarding movies.
+
+    - "Popular picks first" (default): the genre-balanced picks, then all other movies;
+      each part by popularity_rank.
+    - "Highest average rating": movies with at least MIN_RATINGS_FOR_AVERAGE ratings first,
+      each part by mean_rating (high to low), then by number of ratings.
+
+    Ties end on movie_id, so the order is always the same.
+    """
+    if sort_by == POPULAR_PICKS_FIRST:
+        is_pick = movies.get("onboarding_pick", False)
+        keys = movies.assign(_later=~pd.Series(is_pick, index=movies.index).astype(bool))
+        columns, ascending = ["_later", "popularity_rank", "movie_id"], [True, True, True]
+    elif sort_by == HIGHEST_RATED:
+        keys = movies.assign(_later=movies["n_ratings"].fillna(0) < MIN_RATINGS_FOR_AVERAGE)
+        columns = ["_later", "mean_rating", "n_ratings", "movie_id"]
+        ascending = [True, False, False, True]
+    else:
+        raise ValueError(f"unknown sort: {sort_by!r}")
+    ordered = keys.sort_values(columns, ascending=ascending, kind="stable", na_position="last")
+    return ordered.drop(columns="_later").reset_index(drop=True)
 
 
 def onboarding_progress(ratings: dict, minimum: int = MIN_RATINGS) -> tuple[int, bool]:
