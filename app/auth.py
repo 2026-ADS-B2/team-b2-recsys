@@ -21,6 +21,7 @@ ACCOUNT_STATE_KEYS = (
     "recommendations",
     "movie_page",
     "movie_filters",
+    "onboarding_complete",
 )
 
 LOGIN_ERROR = "Invalid username or password."

@@ -63,6 +63,54 @@ def select_onboarding_movies(
     return result.reset_index(drop=True)
 
 
+MIN_RATINGS = 5  # S3 T14: ratings needed before Continue
+
+POPULAR_PICKS_FIRST = "Popular picks first"
+HIGHEST_RATED = "Highest average rating"
+SORT_OPTIONS = [POPULAR_PICKS_FIRST, HIGHEST_RATED]  # S3 T14: sort choices on the onboarding screen
+MIN_RATINGS_FOR_AVERAGE = 10  # fewer ratings: average too noisy to rank first
+
+
+def onboarding_movies(catalog: pd.DataFrame, n: int = 30) -> pd.DataFrame:
+    """The whole catalog for the onboarding screen, with an `onboarding_pick` column.
+
+    `onboarding_pick` is True for the n genre-balanced movies of select_onboarding_movies().
+    All movies stay in the list, so a viewer can search for any movie (S3 T14).
+    """
+    picks = set(select_onboarding_movies(catalog, n)["movie_id"])
+    return catalog.assign(onboarding_pick=catalog["movie_id"].isin(picks))
+
+
+def sort_onboarding_movies(movies: pd.DataFrame, sort_by: str = POPULAR_PICKS_FIRST) -> pd.DataFrame:
+    """Order the onboarding movies.
+
+    - "Popular picks first" (default): the genre-balanced picks, then all other movies;
+      each part by popularity_rank.
+    - "Highest average rating": movies with at least MIN_RATINGS_FOR_AVERAGE ratings first,
+      each part by mean_rating (high to low), then by number of ratings.
+
+    Ties end on movie_id, so the order is always the same.
+    """
+    if sort_by == POPULAR_PICKS_FIRST:
+        is_pick = movies.get("onboarding_pick", False)
+        keys = movies.assign(_later=~pd.Series(is_pick, index=movies.index).astype(bool))
+        columns, ascending = ["_later", "popularity_rank", "movie_id"], [True, True, True]
+    elif sort_by == HIGHEST_RATED:
+        keys = movies.assign(_later=movies["n_ratings"].fillna(0) < MIN_RATINGS_FOR_AVERAGE)
+        columns = ["_later", "mean_rating", "n_ratings", "movie_id"]
+        ascending = [True, False, False, True]
+    else:
+        raise ValueError(f"unknown sort: {sort_by!r}")
+    ordered = keys.sort_values(columns, ascending=ascending, kind="stable", na_position="last")
+    return ordered.drop(columns="_later").reset_index(drop=True)
+
+
+def onboarding_progress(ratings: dict, minimum: int = MIN_RATINGS) -> tuple[int, bool]:
+    """(number of distinct rated movies, True if the viewer may continue)."""
+    count = len({int(movie_id) for movie_id in ratings})
+    return count, count >= minimum
+
+
 def load_onboarding_movies(n: int = 30, query: str = "", genres=(), year=None) -> pd.DataFrame:
     """Convenience wrapper used by the app: read the catalog and pick n movies."""
     return select_onboarding_movies(load_catalog(), n=n, query=query, genres=genres, year=year)

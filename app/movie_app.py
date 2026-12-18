@@ -6,6 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
+from app.onboarding_screen import onboarding_done, render_onboarding
 from app.ratings_state import load_viewer_ratings
 from app.refresh import refresh_recommendations
 from src.data.catalog import load_catalog
@@ -36,6 +37,15 @@ catalog = get_catalog()
 
 # S3 T5: an account's saved ratings are loaded from the database; a guest starts empty.
 load_viewer_ratings(viewer)
+
+# S3 T14: a new viewer rates at least five movies before using the app.
+# The onboarding screen is the only page until Continue (no page navigation yet).
+if not onboarding_done():
+    st.navigation(
+        [st.Page(lambda: render_onboarding(catalog), title="Welcome", url_path="welcome")],
+        position="hidden",
+    ).run()
+    st.stop()
 
 if not st.session_state.pop("_keep_recommendation_error_once", False):
     st.session_state.pop("recommendation_error_message", None)

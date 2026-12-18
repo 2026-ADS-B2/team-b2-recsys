@@ -267,6 +267,30 @@ Guest ratings live only in the current browser session and are never written to 
 must keep guest ratings in `st.session_state` and never save them under an account.
 **Leave guest mode** in the sidebar clears the guest's ratings and returns to the entry screen.
 
+## First use: rate five movies
+
+After **Log in** or **Continue as guest**, a new viewer first sees the **Welcome** screen
+(`app/onboarding_screen.py`). It says: "Welcome to the Movie Recommender! First, rate at least
+5 movies so that we know what you're into!"
+
+1. The screen lists the whole catalog, 15 movies per page. The first 30 are genre-balanced
+   popular picks (`select_onboarding_movies()` in `src/data/onboarding.py`); all other movies
+   follow in popularity order. So a viewer can also find and rate a movie they know.
+2. The viewer can search by title, filter by genre and year, and sort by **Popular picks first**
+   (default) or **Highest average rating**, and move between pages. Highest average rating puts
+   movies with fewer than 10 ratings last, because one or two ratings are not a reliable average.
+3. The viewer rates movies with the stars on the shared movie cards. A progress bar shows
+   "*n* of 5 movies rated". Only distinct movies count; changing a rating does not add one.
+4. **Continue** stays disabled until at least 5 distinct movies are rated. Then it opens the app
+   (Recommended, Popular movies, Rated by you).
+
+Ratings made on the Welcome screen are stored like all other ratings (see below). Leaving guest mode
+or logging out starts the flow again.
+
+Current limit: whether onboarding is done is kept for the browser session only. Saving it for
+accounts, skipping the screen for returning accounts and requesting the first recommendations
+after **Continue** are Sprint 3 T15 (`finish_onboarding()` in `app/onboarding_screen.py`).
+
 ## Saved ratings: account vs guest
 
 | | Registered account | Guest |
