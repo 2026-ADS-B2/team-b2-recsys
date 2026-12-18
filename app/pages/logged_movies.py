@@ -5,11 +5,12 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.genre_filter import genre_select
 from app.logged_movies import rated_movies
 from app.movie_card import render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from src.data.catalog import load_catalog
-from src.data.title_search import title_matches
+from src.data.movie_filters import available_genres, filter_movies
 
 
 @st.cache_data
@@ -27,22 +28,18 @@ st.title("Rated by you")
 movies = rated_movies(catalog, ratings)
 
 search_query = st.text_input("Search by title", key="logged_title_search")
-filtered_movies = movies
-
-if search_query:
-    filtered_movies = movies[
-        movies["title"].map(
-            lambda title: title_matches(title, search_query)
-        )
-    ]
+# S3 T12: only the genres of the movies this viewer rated
+selected_genres = genre_select(available_genres(movies["genres"]), key="logged_genres")
+filtered_movies = filter_movies(movies, search_query, selected_genres)
 
 page_size = 15
 
 if "logged_page" not in st.session_state:
     st.session_state.logged_page = 1
 
-if st.session_state.get("logged_filter") != search_query:
-    st.session_state.logged_filter = search_query
+current_filters = (search_query, tuple(sorted(selected_genres)))
+if st.session_state.get("logged_filter") != current_filters:
+    st.session_state.logged_filter = current_filters
     st.session_state.logged_page = 1
 
 total_pages = max(
@@ -60,7 +57,7 @@ if movies.empty:
         "Rate some on the Popular movies page and they will show up here."
     )
 elif filtered_movies.empty:
-    st.info("No rated movies match your search. Try changing or clearing it.")
+    st.info("No rated movies match your search and genre filters. Try changing or clearing them.")
 else:
     st.caption(
         f"{len(filtered_movies)} movie"

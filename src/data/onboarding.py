@@ -6,10 +6,12 @@ from every genre instead of only the most popular ones (Action, Drama).
 import pandas as pd
 
 from src.data.catalog import load_catalog
-from src.data.title_search import title_matches
+from src.data.movie_filters import filter_movies
 
 
-def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30, query: str = "") -> pd.DataFrame:
+def select_onboarding_movies(
+    catalog: pd.DataFrame, n: int = 30, query: str = "", genres=()
+) -> pd.DataFrame:
     """Return up to n distinct movies, picked round-robin across genres.
 
     1. Genres are sorted alphabetically.
@@ -17,12 +19,15 @@ def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30, query: str = ""
     3. Each round takes the most popular not-yet-selected movie from every genre.
     4. Stop at n movies, or when no genre has movies left.
     5. The result is returned in overall popularity order.
+
+    `query` and `genres` (S3 T11, T12) only filter this fixed selection: they never change
+    which movies are picked. See src/data/movie_filters.py for the filter rules.
     """
     # Step 1 + 2: for every genre, a list of movie_ids from most to least popular
     by_popularity = catalog.sort_values("popularity_rank")
     genre_to_ids = {}
-    for movie_id, genres in zip(by_popularity["movie_id"], by_popularity["genres"]):
-        for genre in list(genres):
+    for movie_id, movie_genre_list in zip(by_popularity["movie_id"], by_popularity["genres"]):
+        for genre in list(movie_genre_list):
             genre_to_ids.setdefault(genre, []).append(movie_id)
     genres_sorted = sorted(genre_to_ids)
 
@@ -53,14 +58,11 @@ def select_onboarding_movies(catalog: pd.DataFrame, n: int = 30, query: str = ""
     result = catalog[catalog["movie_id"].isin(selected)]
     result = result.sort_values("popularity_rank").reset_index(drop=True)
 
-    if query:
-        result = result[
-            result["title"].map(lambda title: title_matches(title, query))
-        ]
+    result = filter_movies(result, query, genres)
 
     return result.reset_index(drop=True)
 
 
-def load_onboarding_movies(n: int = 30, query: str = "") -> pd.DataFrame:
+def load_onboarding_movies(n: int = 30, query: str = "", genres=()) -> pd.DataFrame:
     """Convenience wrapper used by the app: read the catalog and pick n movies."""
-    return select_onboarding_movies(load_catalog(), n=n, query=query)
+    return select_onboarding_movies(load_catalog(), n=n, query=query, genres=genres)

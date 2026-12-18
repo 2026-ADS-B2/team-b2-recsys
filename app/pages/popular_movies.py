@@ -5,10 +5,11 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.genre_filter import genre_select
 from app.movie_card import render_movie_grid
 from app.ratings_state import load_viewer_ratings
 from src.data.catalog import load_catalog
-from src.data.title_search import title_matches
+from src.data.movie_filters import available_genres, filter_movies
 
 
 @st.cache_data
@@ -28,33 +29,10 @@ st.subheader("Browse movies")
 
 search_query = st.text_input("Search by title", key="popular_title_search")
 
-available_genres = sorted(
-    {
-        genre
-        for movie_genres in catalog["genres"]
-        for genre in movie_genres
-    }
-)
+# S3 T12: shared genre filter (any selected genre), combined with the title search
+selected_genres = genre_select(available_genres(catalog["genres"]), key="popular_genres")
 
-selected_genres = st.multiselect("Filter by genre", available_genres)
-
-filtered_catalog = catalog
-
-if search_query:
-    filtered_catalog = filtered_catalog[
-        filtered_catalog["title"].map(
-            lambda title: title_matches(title, search_query)
-        )
-    ]
-
-if selected_genres:
-    filtered_catalog = filtered_catalog[
-        filtered_catalog["genres"].apply(
-            lambda movie_genres: any(
-                genre in movie_genres for genre in selected_genres
-            )
-        )
-    ]
+filtered_catalog = filter_movies(catalog, search_query, selected_genres)
 
 st.caption(f"{len(filtered_catalog):,} movies match")
 
