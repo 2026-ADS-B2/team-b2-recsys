@@ -428,8 +428,7 @@ To run the tests locally:
 python -m pytest -q
 ```
 
-The focused Sprint 3 T18 tests for account persistence and isolation, guest-only ratings, and
-onboarding completion can be run with:
+To run the tests for user accounts, ratings, and onboarding:
 
 ```bash
 python -m pytest -q tests/test_users.py tests/test_ratings.py tests/test_database.py tests/test_onboarding_save.py tests/test_onboarding_screen.py
