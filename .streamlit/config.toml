@@ -1,0 +1,16 @@
+[theme]
+base = "dark"
+primaryColor = "#D9663A"
+greenColor = "#8DB8D8"
+greenTextColor = "#C9DEEE"
+blueColor = "#8DB8D8"
+blueTextColor = "#C9DEEE"
+blueBackgroundColor = "rgba(141, 184, 216, 0.12)"
+greenBackgroundColor = "rgba(141, 184, 216, 0.12)"
+backgroundColor = "#1B1713"
+secondaryBackgroundColor = "#272019"
+textColor = "#F6EFE3"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"

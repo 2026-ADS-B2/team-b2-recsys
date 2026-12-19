@@ -1,4 +1,4 @@
-# Movie Recommender (team B2)
+# Moviemap: movie recommender (team B2)
 
 ## Project structure
 
@@ -174,15 +174,32 @@ dvc pull
 The project has four user-facing views:
 
 - **Popular Movies:** Browse the catalog, search by title, filter by genre, page through movies, and rate them from 1–5 stars.
-- **Recommended:** View up to 100 recommendations ordered by score, paginated 15 per page.
-- **Rated by you:** A placeholder page for movies logged by the current viewer. Querying and displaying rated movies is planned for S3 T10.
+- **Recommended:** Your **top 5 movies to watch** in a big banner on top (it moves on by itself and you can skip ahead), then up to 100 recommendations ordered by score, paginated 15 per page.
+- **Rated by you:** Review and update movies rated by the current viewer.
 - **Data Dashboard:** Explore the dataset and its quality reports. It runs as a separate Streamlit app.
 
-Use **Update recommendations** in the movie app’s sidebar to request recommendations and open the Recommended page. If the recommendation service is unavailable, the app returns to Popular Movies and displays a sidebar message. The Recommended page shows an unavailable-service message instead of popular fallback movies.
+When a viewer with saved ratings logs in, the app opens straight on the Recommended page with the recommendations already loaded. Use the **Update recommendations** button on the Recommended page to refresh them from your latest ratings; the page tells you when the list was last updated and warns you when you have rated new movies since. If the recommendation service is unavailable, the app shows the popular catalog with a warning.
 
 The movie pages can be browsed without MLflow or the API. Recommendation requests require the API to be running.
 
 
+### Movie app visual design
+
+The app is called **Moviemap** and features a cohesive, movie-focused interface built around the *Moviemap Atlas* theme. It combines warm charcoal backgrounds, cream typography, terracotta accents, dusty-blue details and gold highlights for movie ratings.
+
+Fraunces is used for headings and Inter for body text, balancing a cinematic editorial feel with readability. The design is consistent across the sign-in screen, onboarding, Recommended, Popular Movies and Rated by You pages.
+
+The interface includes:
+- A unified top navigation bar and consistent page headings.
+- Redesigned movie cards with interactive information panels.
+- Shared search, genre and year filters, and pagination.
+- A featured carousel highlighting the top five recommendations.
+- Movie detail dialogs with additional information, synopsis and trailer links.
+- Clear loading, empty and error states.
+
+**Additional movie information:** MovieLens provides the main catalogue, ratings and genres. Optional TMDB and Wikipedia integrations enrich the experience with movie backdrops, additional details and synopsis information.
+
+A TMDB read access token is optional. It can be configured through `.streamlit/secrets.toml` or the `TMDB_READ_ACCESS_TOKEN` environment variable. The app remains usable without it.
 ### Movie recommendation app
 
 ```bash
@@ -254,7 +271,7 @@ is never saved. Invalid or duplicate input is rejected with a clear message.
 
 **Log in / log out**: the entry screen has a *Log in* and a *Create account* tab. Login checks the
 password against the stored hash. Every failure shows the same message ("Invalid username or
-password.") so nobody can find out which usernames exist. The sidebar shows who is logged in;
+password.") so nobody can find out which usernames exist. The top bar shows who is logged in;
 **Log out** clears the viewer's ratings, recommendations and page state from the session.
 
 For other pages: call `require_viewer()` from `app/auth.py` at the top of a page script. It returns
@@ -265,7 +282,7 @@ account's saved ratings.
 Guest ratings live only in the current browser session and are never written to the database.
 `require_viewer()` returns `{"type": "guest"}` for guests (check with `is_guest(viewer)`), so pages
 must keep guest ratings in `st.session_state` and never save them under an account.
-**Leave guest mode** in the sidebar clears the guest's ratings and returns to the entry screen.
+**Leave guest mode** in the top bar clears the guest's ratings and returns to the entry screen.
 
 ## First use: rate five movies
 
@@ -428,8 +445,9 @@ To run the tests locally:
 python -m pytest -q
 ```
 
-
-
 **Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. To get recommendations in the movie app, the API must be running (step 6).
 
+### Data sources
 
+Ratings, genres and titles come from MovieLens; extra movie facts and pictures from TMDB; the fallback synopsis from Wikipedia.
+OMDb is not used. This product uses the TMDB API but is not endorsed or certified by TMDB.

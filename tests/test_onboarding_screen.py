@@ -13,6 +13,7 @@ from src.data.onboarding import (
     onboarding_progress,
     sort_onboarding_movies,
 )
+from tests.helpers import movie_card_text
 
 GENRES = ["Action", "Comedy", "Drama", "Horror", "Romance", "Sci-Fi", "Western"]
 
@@ -105,8 +106,10 @@ def texts(at):
 
 
 def card_titles(at):
-    return [re.sub(r" \(\d{4}\)$", "", t.strip("*")) for t in texts(at)
-            if t.startswith("**Movie")]
+    return [
+        re.sub(r" \(\d{4}\)$", "", title)
+        for title in movie_card_text(at, "movie-card-title")
+    ]
 
 
 def continue_button(at):
@@ -114,9 +117,9 @@ def continue_button(at):
 
 
 def test_new_viewer_sees_the_welcome_screen_and_not_the_app(app):
-    assert any("Welcome to the Movie Recommender! First, rate at least 5 movies" in t
+    assert any("Rate at least 5 movies you have seen" in t
                for t in texts(app))
-    assert [t.value for t in app.title] == ["Welcome! 🎬"]
+    assert [t.value for t in app.title] == ["What do you like to watch?"]
     assert "Recommended" not in [t.value for t in app.title]
     assert continue_button(app).disabled
 
@@ -126,7 +129,7 @@ def test_screen_shows_the_selection_most_popular_first_with_pages(app):
     assert len(titles) == 15                                     # first page of 30
     ranks = [int(t.split()[-1]) for t in titles]
     assert ranks == sorted(ranks)
-    assert any("40 movies · page 1 of 3 · the first 30 are popular picks" in c.value
+    assert any("40 movies, page 1 of 3. The first 30 are popular picks" in c.value
                for c in app.caption)
 
     app.button(key="onboarding_next").click()
@@ -186,7 +189,7 @@ def test_logging_out_clears_the_onboarding_state(app):
     continue_button(app).click()
     app = app.run()
 
-    next(b for b in app.sidebar.button if b.label == "Leave guest mode").click()
+    next(b for b in app.button if b.label == "Leave guest mode").click()
     app = app.run()
 
     assert "onboarding_complete" not in app.session_state

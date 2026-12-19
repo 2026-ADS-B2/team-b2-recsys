@@ -1,96 +1,172 @@
-"""One shared movie card for every page of the movie app (Sprint 3 T8).
+"""One shared movie card for every page of the movie app (Sprint 3 T8, restyled in T17).
 
-A card shows: poster (or a placeholder), the normalized title, the average
-rating and how many people rated it, 5 editable stars, and an IMDb link when
-the movie has one. Every field may be missing; the card still renders.
+A card shows: poster (or a placeholder) with an info panel on hover / keyboard focus, the normalized
+title, the average rating and how many people rated it, 5 editable stars and an IMDb link when the
+movie has one. Clicking the poster opens the details window with synopsis and trailer
+(`app/movie_details.py`). Every field may be missing; the card still renders.
+
+The text/HTML pieces live in `app/card_html.py` (no Streamlit, tested directly); the look is in
+`app/styles.py`. The public helpers `normalize_title`, `rating_summary`, `poster_url` and
+`imdb_link` are still importable from here.
 """
-import re
+from html import escape
 
 import pandas as pd
 import streamlit as st
 
+from app.card_html import (  # noqa: F401  (re-exported: other modules and tests import them here)
+    ARTICLES,
+    TRAILING_ARTICLE,
+    hero_carousel_html,
+    hero_script_js,
+    imdb_link,
+    is_missing,
+    match_label,
+    normalize_title,
+    note_html,
+    poster_html,
+    poster_url,
+    rail_title_html,
+    rating_html,
+    rating_summary,
+    short_rating,
+    title_html,
+)
+from app.movie_details import open_movie_details
 from app.ratings_state import record_rating
-from src.data.catalog import PLACEHOLDER_IMAGE
-
-# MovieLens writes "Matrix, The" -> we show "The Matrix"
-ARTICLES = ("The", "A", "An", "Les", "La", "Le", "Il", "Das", "Der", "Die", "El", "Los", "Las")
-TRAILING_ARTICLE = re.compile(r"^(?P<name>.+), (?P<article>" + "|".join(ARTICLES) + r")(?P<rest> \(.*\))?$")
 
 
-def is_missing(value) -> bool:
-    """True for None, NaN, pd.NA and empty strings."""
-    if value is None:
-        return True
-    if isinstance(value, str):
-        return value.strip() == ""
-    try:
-        return bool(pd.isna(value))
-    except (TypeError, ValueError):  # lists / arrays are not "missing"
-        return False
+def _card_id(movie_id) -> str:
+    return "x" if is_missing(movie_id) else str(int(movie_id))
 
 
-def normalize_title(title, year=None) -> str:
-    """'Matrix, The' + 1999 -> 'The Matrix (1999)'. Missing title -> 'Untitled movie'."""
-    if is_missing(title):
-        return "Untitled movie"
-    title = str(title).strip()
-    match = TRAILING_ARTICLE.match(title)
-    if match:
-        title = f"{match['article']} {match['name']}{match['rest'] or ''}"
-    if not is_missing(year):
-        title = f"{title} ({int(year)})"
-    return title
-
-
-def rating_summary(mean_rating, n_ratings) -> str:
-    """'★ 4.13 / 5 · 329 ratings', or 'No ratings yet' when there is nothing to show."""
-    if is_missing(n_ratings) or int(n_ratings) <= 0 or is_missing(mean_rating):
-        return "No ratings yet"
-    n = int(n_ratings)
-    return f"★ {float(mean_rating):.2f} / 5 · {n:,} rating{'' if n == 1 else 's'}"
-
-
-def poster_url(url) -> str:
-    """The poster URL, or the shared placeholder when it is missing."""
-    return PLACEHOLDER_IMAGE if is_missing(url) else str(url)
-
-
-def imdb_link(url):
-    """The IMDb URL, or None when the movie has no IMDb id."""
-    return None if is_missing(url) else str(url)
-
-
-def render_movie_card(movie, known_movie_ids=None, key_prefix: str = "", note: str | None = None) -> None:
+def render_movie_card(
+    movie,
+    known_movie_ids=None,
+    key_prefix: str = "",
+    note: str | None = None,
+    compact: bool = False,
+    reserve_note: bool = False,
+) -> None:
     """Draw one movie card. `movie` is a catalog row (pandas Series) or a dict.
 
     `note` is an optional extra line, e.g. the match score on the Recommended page.
+    `compact` draws the small version used in the horizontal rails: poster and title only;
+    the viewer rates it in the details window. `key_prefix` must differ for every place where
+    the same movie can be drawn on one page.
     """
     movie = dict(movie)
     movie_id = movie.get("movie_id")
+    has_id = not is_missing(movie_id)
+    card_id = _card_id(movie_id)
+    rating_key = f"{key_prefix}rating_{card_id}"
+    title = normalize_title(movie.get("title"), movie.get("year"))
+    open_clicked = False
 
-    with st.container(border=True):
-        st.image(poster_url(movie.get("image_url")), width="stretch")
-        st.markdown(f"**{normalize_title(movie.get('title'), movie.get('year'))}**")
-        st.caption(rating_summary(movie.get("mean_rating"), movie.get("n_ratings")))
-        if note:
-            st.caption(note)
+    with st.container(key=f"mcard_{key_prefix}{card_id}"):
+        st.markdown(poster_html(movie), unsafe_allow_html=True)
+        if has_id:
+            # a real (invisible) button laid over the poster: works with keyboard and screen readers
+            open_clicked = st.button(f"Open details: {title}", key=f"mopen_{key_prefix}{card_id}")
 
-        if not is_missing(movie_id):
-            movie_id = int(movie_id)
-            ratings = st.session_state.setdefault("movie_ratings", {})
-            rating_key = f"{key_prefix}rating_{movie_id}"
+        if compact:
+            st.markdown(
+                f'<div class="rail-card-title">{escape(title)}</div>'
+                f'<p class="rail-card-rating">{escape(short_rating(movie.get("mean_rating"), movie.get("n_ratings")))}</p>'
+                f'<div class="mc-noteslot">{note_html(note)}</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(title_html(movie), unsafe_allow_html=True)
+            st.markdown(rating_html(movie), unsafe_allow_html=True)
+            if note or reserve_note:      # same height with or without a tag: rows stay aligned
+                st.markdown(f'<div class="mc-noteslot">{note_html(note)}</div>', unsafe_allow_html=True)
 
-            # show the viewer's saved rating (st.feedback counts stars from 0)
-            if movie_id in ratings and rating_key not in st.session_state:
-                st.session_state[rating_key] = ratings[movie_id] - 1
+            if has_id:
+                movie_id = int(movie_id)
+                ratings = st.session_state.setdefault("movie_ratings", {})
 
-            stars = st.feedback("stars", key=rating_key)
-            if stars is not None:
-                record_rating(movie_id, stars + 1, known_movie_ids)
+                # show the viewer's saved rating (st.feedback counts stars from 0)
+                if movie_id in ratings and rating_key not in st.session_state:
+                    st.session_state[rating_key] = ratings[movie_id] - 1
 
-        link = imdb_link(movie.get("imdb_url"))
-        if link:
-            st.link_button("View on IMDb", link)
+                stars = st.feedback("stars", key=rating_key)
+                if stars is not None:
+                    record_rating(movie_id, stars + 1, known_movie_ids)
+
+            link = imdb_link(movie.get("imdb_url"))
+            if link:
+                st.link_button("View on IMDb", link)
+
+    if open_clicked:
+        open_movie_details(movie, known_movie_ids, card_key=None if compact else rating_key)
+
+
+def render_hero_carousel(slides, known_movie_ids=None) -> None:
+    """The banner at the top of Recommended: the viewer's top picks, one after another (a carousel).
+
+    `slides` is a list of (movie, note). The banner changes on its own every few seconds and
+    pauses while the pointer is over it; the arrows and the numbers under it skip ahead (or back)
+    at once (the script is in `hero_script_js`). Each slide has its own "Synopsis and trailer" button,
+    shown only while that slide is the visible one; nothing is requested from TMDB until a button is pressed.
+    """
+    slides = [(dict(movie), note) for movie, note in slides]
+    if not slides:
+        return
+    clicked = None
+    with st.container(key="herobanner"):
+        st.markdown(hero_carousel_html(slides), unsafe_allow_html=True)
+        for index, (movie, _) in enumerate(slides):
+            if st.button(
+                "Synopsis and trailer",
+                key=f"herobtn_{index}",
+                type="primary",
+                icon=":material/play_arrow:",
+            ):
+                clicked = movie
+    with st.container(key="herojs"):     # the script that moves the banner (invisible, see styles.py)
+        st.iframe(hero_script_js(), height=1)
+    if clicked is not None:
+        open_movie_details(clicked, known_movie_ids, card_key=None)
+
+
+def render_hero(movie, known_movie_ids=None, note: str | None = None, key_prefix: str = "hero_") -> None:
+    """A banner with a single movie (kept for callers that have only one)."""
+    render_hero_carousel([(movie, note)], known_movie_ids)
+
+
+def render_poster_rail(
+    movies,
+    heading: str,
+    key_prefix: str,
+    known_movie_ids=None,
+    notes=None,
+    caption: str | None = None,
+    limit: int = 10,
+    tone: str = "a",
+) -> None:
+    """A horizontally scrolling row of compact cards (a "carousel"); every poster opens details."""
+    if isinstance(movies, pd.DataFrame):
+        movies = [row for _, row in movies.iterrows()]
+    movies = list(movies)[:limit]
+    if not movies:
+        return
+    notes = list(notes)[:limit] if notes is not None else [None] * len(movies)
+
+    with st.container(key=f"band{tone}_{key_prefix}"):      # tone "a"/"b": bands alternate (see styles.py)
+        st.markdown(rail_title_html(heading, caption), unsafe_allow_html=True)
+        with st.container(horizontal=True, gap="medium", key=f"rail_{key_prefix}"):
+            for movie, note in zip(movies, notes):
+                render_movie_card(movie, known_movie_ids, key_prefix, note, compact=True)
+
+
+# Names used before T17, kept so nothing that imports them breaks.
+def render_editorial_feature(movie, note: str | None = None) -> None:
+    render_hero_carousel([(movie, note)])
+
+
+def render_poster_carousel(movies, heading: str = "More to discover") -> None:
+    render_poster_rail(movies, heading, key_prefix="carousel_")
 
 
 def render_movie_grid(movies, known_movie_ids=None, key_prefix: str = "", per_row: int = 5, notes=None) -> None:
@@ -101,20 +177,24 @@ def render_movie_grid(movies, known_movie_ids=None, key_prefix: str = "", per_ro
     if isinstance(movies, pd.DataFrame):
         movies = [row for _, row in movies.iterrows()]
     notes = notes if notes is not None else [None] * len(movies)
+    reserve_note = any(notes)
     for row_start in range(0, len(movies), per_row):
         columns = st.columns(per_row)
         row = zip(movies[row_start : row_start + per_row], notes[row_start : row_start + per_row])
         for column, (movie, note) in zip(columns, row):
             with column:
-                render_movie_card(movie, known_movie_ids, key_prefix, note)
+                render_movie_card(movie, known_movie_ids, key_prefix, note, reserve_note=reserve_note)
 
 
-def recommendation_card_data(item: dict, catalog_by_id: pd.DataFrame) -> tuple[dict, str | None]:
+def recommendation_card_data(
+    item: dict, catalog_by_id: pd.DataFrame, top_score: float | None = None
+) -> tuple[dict, str | None]:
     """Turn one API recommendation into (card fields, note) for the shared card.
 
     Card fields come from the catalog when the movie is there (poster, ratings,
-    IMDb link); otherwise only what the API sent. The note is the match score
-    or "Popular pick".
+    IMDb link); otherwise only what the API sent. The note is a friendly match label
+    ("Best match", "Great match", ... compared with `top_score`, the best score of the list)
+    or "Popular pick" for the popularity fallback.
     """
     movie = {"movie_id": item.get("movie_id"), "title": item.get("title")}
     movie_id = item.get("movie_id")
@@ -124,7 +204,7 @@ def recommendation_card_data(item: dict, catalog_by_id: pd.DataFrame) -> tuple[d
     if item.get("source") == "popular":
         note = "Popular pick"
     elif item.get("score") is not None:
-        note = f"Match score: {item['score']:.2f}"
+        note = match_label(item["score"], top_score if top_score is not None else item["score"])
     else:
         note = None
     return movie, note
