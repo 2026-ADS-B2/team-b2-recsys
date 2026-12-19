@@ -428,6 +428,13 @@ To run the tests locally:
 python -m pytest -q
 ```
 
+The focused Sprint 3 T18 tests for account persistence and isolation, guest-only ratings, and
+onboarding completion can be run with:
+
+```bash
+python -m pytest -q tests/test_users.py tests/test_ratings.py tests/test_database.py tests/test_onboarding_save.py tests/test_onboarding_screen.py
+```
+
 
 
 **Important:** The movie browser and data dashboard can run without MLflow or the API. Start those services only when working on model or API functionality. To get recommendations in the movie app, the API must be running (step 6).
