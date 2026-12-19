@@ -7,7 +7,7 @@ import streamlit as st
 LABEL = "Filter by genre"
 
 
-def genre_select(options: list[str], key: str) -> list[str]:
+def genre_select(options: list[str], key: str, label_visibility: str = "visible") -> list[str]:
     """Multi-select of the genres in the current list; returns the selected genres.
 
     A genre selected earlier that is no longer in this list (e.g. after a refresh or a new
@@ -24,5 +24,6 @@ def genre_select(options: list[str], key: str) -> list[str]:
         options,
         key=key,
         placeholder="All genres",
+        label_visibility=label_visibility,
         help="Show movies that have any of the selected genres",
     )

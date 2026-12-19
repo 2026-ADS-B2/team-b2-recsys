@@ -5,14 +5,23 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.genre_filter import genre_select
-from app.movie_card import recommendation_card_data, render_movie_grid
+from app.card_html import rail_title_html
+from app.filter_bar import render_filter_bar
+from app.movie_card import (
+    recommendation_card_data,
+    render_hero,
+    render_movie_grid,
+    render_poster_rail,
+)
+from app.page_header import page_header
 from app.ratings_state import load_viewer_ratings
 from app.recommendations import format_refresh_time, paginate_recommendations
 from app.refresh import refresh_recommendations
-from app.year_filter import year_select
 from src.data.catalog import load_catalog
 from src.data.movie_filters import available_genres, available_years, filter_items
+from src.data.rails import genre_rails
+
+TOP_PICKS = 10
 
 
 @st.cache_data
@@ -21,8 +30,6 @@ def get_catalog():
 
 
 catalog = get_catalog()
-
-st.title("Recommended")
 
 if st.session_state.pop("scroll_recommended_to_top", False):
     st.iframe(
@@ -47,6 +54,8 @@ if st.session_state.pop("scroll_recommended_to_top", False):
 
 result = st.session_state.get("recommendations")
 current_ratings = load_viewer_ratings()
+
+page_header("Recommended", eyebrow="Made for you")
 
 # S3 T16: explicit refresh from the latest ratings, and when the list was last refreshed.
 status_col, refresh_col = st.columns([4, 1], vertical_alignment="center")
@@ -77,10 +86,9 @@ elif result.get("fallback", False):
     )
 else:
     catalog_by_id = catalog.set_index("movie_id")
-    st.subheader("Top picks for you")
-    # movies rated since the last refresh are hidden right away
-    search_query = st.text_input("Search by title", key="recommended_title_search")
+    known_ids = set(catalog_by_id.index)
 
+    # movies rated since the last refresh are hidden right away
     unrated_items = [
         item for item in result["items"]
         if item["movie_id"] not in current_ratings
@@ -88,41 +96,70 @@ else:
     # S3 T12/T13: genre and year choices come from the current recommendations only
     genres_by_id = catalog_by_id["genres"]
     years_by_id = catalog_by_id["year"]
-    genre_col, year_col = st.columns([3, 1])
-    with genre_col:
-        selected_genres = genre_select(
-            available_genres(genres_by_id.get(item["movie_id"]) for item in unrated_items),
-            key="recommended_genres",
-        )
-    with year_col:
-        selected_year = year_select(
-            available_years(years_by_id.get(item["movie_id"]) for item in unrated_items),
-            key="recommended_year",
-        )
+    filters = render_filter_bar(
+        "recommended",
+        available_genres(genres_by_id.get(item["movie_id"]) for item in unrated_items),
+        available_years(years_by_id.get(item["movie_id"]) for item in unrated_items),
+    )
 
-    current_filters = (search_query, tuple(sorted(selected_genres)), selected_year)
-    if st.session_state.get("recommended_search_query") != current_filters:
-        st.session_state.recommended_search_query = current_filters
+    if st.session_state.get("recommended_search_query") != filters.signature:
+        st.session_state.recommended_search_query = filters.signature
         st.session_state.recommended_page = 1
 
     filtered_items = filter_items(
-        unrated_items, genres_by_id, search_query, selected_genres,
-        year=selected_year, years_by_id=years_by_id,
+        unrated_items, genres_by_id, filters.query, filters.genres,
+        year=filters.year, years_by_id=years_by_id,
     )
 
     if not filtered_items:
         st.info("No recommendations match your search, genre and year filters. Try changing or clearing them.")
     else:
+        if not filters.active:
+            # the magazine front page: the best pick, then rails (no extra API calls: the
+            # posters and genres are already in the catalog)
+            hero_movie, hero_note = recommendation_card_data(filtered_items[0], catalog_by_id)
+            render_hero(hero_movie, known_ids, hero_note)
+
+            top = [recommendation_card_data(item, catalog_by_id) for item in filtered_items[1 : TOP_PICKS + 1]]
+            render_poster_rail(
+                [movie for movie, _ in top],
+                "Top picks for you",
+                key_prefix="top_",
+                known_movie_ids=known_ids,
+                notes=[note for _, note in top],
+                caption="best match first",
+            )
+            for number, (genre, items) in enumerate(
+                genre_rails(
+                    filtered_items[1:], genres_by_id, n_rails=2,
+                    skip_ids={item["movie_id"] for item in filtered_items[1 : TOP_PICKS + 1]},
+                )
+            ):
+                picks = [recommendation_card_data(item, catalog_by_id) for item in items]
+                render_poster_rail(
+                    [movie for movie, _ in picks],
+                    f"More {genre}",
+                    key_prefix=f"genre{number}_",
+                    known_movie_ids=known_ids,
+                    notes=[note for _, note in picks],
+                    caption="from your recommendations",
+                )
+
         page_items, current_page, total_pages = paginate_recommendations(
             filtered_items,
             st.session_state.get("recommended_page", 1),
         )
         st.session_state.recommended_page = current_page
 
+        st.markdown(
+            rail_title_html("All recommendations" if not filters.active else "Results"),
+            unsafe_allow_html=True,
+        )
+        st.caption(f"{len(filtered_items)} movie{'' if len(filtered_items) == 1 else 's'}")
         cards = [recommendation_card_data(item, catalog_by_id) for item in page_items]
         render_movie_grid(
             [movie for movie, _ in cards],
-            set(catalog_by_id.index),
+            known_ids,
             key_prefix="rec_",
             notes=[note for _, note in cards],
         )

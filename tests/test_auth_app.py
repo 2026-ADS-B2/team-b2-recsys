@@ -13,8 +13,10 @@ sys.path.insert(0, str(Path.cwd()))
 
 import streamlit as st
 from app.auth import is_guest, require_viewer
+from app.topbar import render_topbar
 
 viewer = require_viewer()
+render_topbar(viewer, show_update=False)   # the log-out button lives in the top bar (S3 T17)
 st.write("INSIDE APP")
 st.write("guest" if is_guest(viewer) else f"account:{viewer['user_id']}")
 """

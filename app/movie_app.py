@@ -6,6 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
+from app.brand import BRAND_NAME
 from app.onboarding_screen import (
     FIRST_RECOMMENDATIONS_KEY,
     onboarding_done,
@@ -13,11 +14,14 @@ from app.onboarding_screen import (
 )
 from app.ratings_state import load_viewer_ratings
 from app.refresh import refresh_recommendations
+from app.styles import apply_global_styles
+from app.topbar import render_topbar
 from src.data.catalog import load_catalog
 from src.storage.database import init_db
 
-st.set_page_config(page_title="Movie Recommender", layout="wide")
-
+FAVICON = Path(__file__).resolve().parent / "assets" / "favicon.png"   # terracotta map pin (visible on dark tabs)
+st.set_page_config(page_title=f"{BRAND_NAME} | Movie recommender", page_icon=str(FAVICON), layout="wide")
+apply_global_styles()
 
 @st.cache_resource
 def setup_database():
@@ -45,6 +49,7 @@ load_viewer_ratings(viewer)
 # S3 T14: a new viewer rates at least five movies before using the app.
 # The onboarding screen is the only page until Continue (no page navigation yet).
 if not onboarding_done():
+    render_topbar(viewer)
     st.navigation(
         [st.Page(lambda: render_onboarding(catalog), title="Welcome", url_path="welcome")],
         position="hidden",
@@ -54,13 +59,14 @@ if not onboarding_done():
 if not st.session_state.pop("_keep_recommendation_error_once", False):
     st.session_state.pop("recommendation_error_message", None)
 
+# S3 T17: the three pages are the top navigation bar (like a streaming service).
 selected_page = st.navigation(
     [
-        st.Page("pages/recommended.py", title="Recommended", default=True),
-        st.Page("pages/popular_movies.py", title="Popular movies"),
-        st.Page("pages/logged_movies.py", title="Rated by you"),
+        st.Page("views/recommended.py", title="Recommended", default=True),
+        st.Page("views/popular_movies.py", title="Popular movies"),
+        st.Page("views/logged_movies.py", title="Rated by you"),
     ],
-    position="sidebar",
+    position="top",
 )
 
 # S3 T15: right after onboarding, request the first recommendations and open Recommended
@@ -68,18 +74,15 @@ selected_page = st.navigation(
 if st.session_state.pop(FIRST_RECOMMENDATIONS_KEY, False):
     refresh_recommendations(catalog)
 
-# S3 T16: refresh from the viewer's latest ratings (also on the Recommended page).
-if st.sidebar.button(
-    "Update recommendations",
-    key="update_recommendations",
-    width="stretch",
-):
+render_topbar(viewer)
+
+# An account that logs in again opens straight on a loaded Recommended page: its ratings are in the
+# database, so the first recommendations are requested right away (a guest gets them after onboarding).
+if not st.session_state.get("recommendations") and load_viewer_ratings(viewer):
     refresh_recommendations(catalog)
 
 error_message = st.session_state.get("recommendation_error_message")
 if error_message:
-    st.sidebar.warning(error_message)
-
-
+    st.warning(error_message)
 
 selected_page.run()

@@ -1,6 +1,6 @@
 """The "refresh recommendations" action of the movie app (Sprint 3 T16).
 
-Used by the sidebar button in movie_app.py and the Refresh button on the Recommended page.
+Used by the "Update recommendations" button of the top bar (app/topbar.py) and the Refresh button on the Recommended page.
 It reads the viewer's latest ratings, asks the API for new recommendations and replaces the
 old list. If the API is unavailable it keeps the existing fallback: popular movies the viewer
 has not rated, with a warning, on the Popular movies page.
@@ -28,7 +28,7 @@ def refresh_recommendations(catalog) -> None:
             st.session_state["recommendation_error_message"] = FALLBACK_MESSAGE
             st.session_state["_keep_recommendation_error_once"] = True
             st.session_state.pop("scroll_recommended_to_top", None)
-            st.switch_page("pages/popular_movies.py")
+            st.switch_page("views/popular_movies.py")
 
     st.session_state["scroll_recommended_to_top"] = True
-    st.switch_page("pages/recommended.py")
+    st.switch_page("views/recommended.py")

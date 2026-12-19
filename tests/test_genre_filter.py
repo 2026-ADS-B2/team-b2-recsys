@@ -14,6 +14,7 @@ from src.data.movie_filters import (
     genre_matches,
 )
 from src.data.onboarding import select_onboarding_movies
+from tests.helpers import movie_card_text
 
 GENRES = {
     1: ["Action", "Sci-Fi"],
@@ -115,7 +116,7 @@ def fake_catalog(tmp_path, monkeypatch):
 
 
 def page(name, **state):
-    at = AppTest.from_file(f"../app/pages/{name}.py", default_timeout=30)
+    at = AppTest.from_file(f"../app/views/{name}.py", default_timeout=30)
     at.session_state.viewer = {"type": "guest"}
     for key, value in state.items():
         at.session_state[key] = value
@@ -123,9 +124,10 @@ def page(name, **state):
 
 
 def shown_titles(at):
-    # the shared card shows "**Title (year)**"
-    return [re.sub(r" \(\d{4}\)$", "", m.value.strip("*")) for m in at.markdown
-            if m.value.startswith("**")]
+    return [
+        re.sub(r" \(\d{4}\)$", "", title)
+        for title in movie_card_text(at, "movie-card-title")
+    ]
 
 
 def choose(at, key, genres):

@@ -5,12 +5,20 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.genre_filter import genre_select
-from app.movie_card import render_movie_grid
+from app.card_html import rail_title_html
+from app.filter_bar import render_filter_bar
+from app.movie_card import render_movie_grid, render_poster_rail
+from app.page_header import page_header
 from app.ratings_state import load_viewer_ratings
-from app.year_filter import year_select
 from src.data.catalog import load_catalog
-from src.data.movie_filters import available_genres, available_years, filter_movies
+from src.data.movie_filters import (
+    MOST_POPULAR,
+    SORT_CHOICES,
+    available_genres,
+    available_years,
+    filter_movies,
+    sort_movies,
+)
 
 
 @st.cache_data
@@ -24,31 +32,31 @@ catalog = get_catalog()
 load_viewer_ratings()
 known_movie_ids = set(catalog["movie_id"])
 
-st.title("Popular movies")
+page_header(
+    "Popular movies",
+    eyebrow="The catalog",
+    lede="Everything people have rated, most popular first. Click a poster for the synopsis and trailer.",
+)
 
-st.subheader("Browse movies")
+# S3 T11-T13 + T17: search, genre and year in one compact bar, plus a sort order
+filters = render_filter_bar(
+    "popular",
+    available_genres(catalog["genres"]),
+    available_years(catalog["year"]),
+    sort_options=SORT_CHOICES,
+)
 
-search_query = st.text_input("Search by title", key="popular_title_search")
-
-# S3 T12/T13: shared genre (any selected) and year filters, after the title search
-genre_col, year_col = st.columns([3, 1])
-with genre_col:
-    selected_genres = genre_select(available_genres(catalog["genres"]), key="popular_genres")
-with year_col:
-    selected_year = year_select(available_years(catalog["year"]), key="popular_year")
-
-filtered_catalog = filter_movies(catalog, search_query, selected_genres, selected_year)
-
-st.caption(f"{len(filtered_catalog):,} movies match")
+filtered_catalog = sort_movies(
+    filter_movies(catalog, filters.query, filters.genres, filters.year), filters.sort_by
+)
 
 page_size = 15
 
 if "movie_page" not in st.session_state:
     st.session_state.movie_page = 1
 
-current_filters = (search_query, tuple(sorted(selected_genres)), selected_year)
-if st.session_state.get("movie_filters") != current_filters:
-    st.session_state.movie_filters = current_filters
+if st.session_state.get("movie_filters") != filters.signature:
+    st.session_state.movie_filters = filters.signature
     st.session_state.movie_page = 1
 
 total_pages = max(
@@ -57,20 +65,27 @@ total_pages = max(
 )
 st.session_state.movie_page = min(st.session_state.movie_page, total_pages)
 
+# a carousel of the all-time favourites, only while nothing narrows the list down
+if not filters.active and filters.sort_by == MOST_POPULAR and st.session_state.movie_page == 1:
+    render_poster_rail(
+        filtered_catalog.head(10),
+        "Trending now",
+        key_prefix="trend_",
+        known_movie_ids=known_movie_ids,
+        caption="the 10 most rated movies",
+    )
 
 page_start = (st.session_state.movie_page - 1) * page_size
 page_movies = filtered_catalog.iloc[page_start : page_start + page_size]
+
+st.markdown(rail_title_html("Browse all"), unsafe_allow_html=True)
+st.caption(f"{len(filtered_catalog):,} movies match")
 
 if page_movies.empty:
     st.info("No movies match your search, genre and year filters. Try changing or clearing them.")
 else:
     # S3 T8: the shared movie card
     render_movie_grid(page_movies, known_movie_ids)
-
-ratings_payload = [
-    {"movie_id": movie_id, "rating": rating}
-    for movie_id, rating in sorted(st.session_state.movie_ratings.items())
-]
 
 _, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
 

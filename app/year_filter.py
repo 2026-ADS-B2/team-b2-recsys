@@ -9,7 +9,7 @@ LABEL = "Year"
 ALL_YEARS = "All years"
 
 
-def year_select(options: list[int], key: str) -> int | None:
+def year_select(options: list[int], key: str, label_visibility: str = "visible") -> int | None:
     """Single choice of one year from the current list; returns it, or None for all years.
 
     "All years" (the first choice) clears the filter. A year selected earlier that is no
@@ -24,6 +24,7 @@ def year_select(options: list[int], key: str) -> int | None:
         LABEL,
         choices,
         key=key,
+        label_visibility=label_visibility,
         help="Show only movies from this year (the year in the dataset). "
         "Movies with an unknown year are hidden while a year is selected.",
     )

@@ -90,6 +90,20 @@ def build_recommendations(ratings: dict, catalog: pd.DataFrame, fetch=None, now=
     }
 
 
+def format_refresh_ago(refreshed_at: str, now=None) -> str:
+    """'just now', '5 minutes ago', '2 hours ago' or '3 days ago' (no exact clock time)."""
+    moment = datetime.fromisoformat(refreshed_at)
+    now = now or datetime.now(moment.tzinfo)
+    seconds = max(0, int((now - moment).total_seconds()))
+    if seconds < 60:
+        return "just now"
+    for size, unit in ((86400, "day"), (3600, "hour"), (60, "minute")):
+        if seconds >= size:
+            n = seconds // size
+            return f"{n} {unit}{'' if n == 1 else 's'} ago"
+    return "just now"
+
+
 def format_refresh_time(refreshed_at: str, today=None) -> str:
     """'14:05:09' for a refresh made today, '12 Dec 2026, 14:05:09' otherwise."""
     moment = datetime.fromisoformat(refreshed_at)
