@@ -1,6 +1,6 @@
 """Tests for the shared genre filter on every movie list (Sprint 3 T12)."""
 import re
-
+import html
 import numpy as np
 import pandas as pd
 import pytest
@@ -115,7 +115,7 @@ def fake_catalog(tmp_path, monkeypatch):
 
 
 def page(name, **state):
-    at = AppTest.from_file(f"../app/pages/{name}.py", default_timeout=30)
+    at = AppTest.from_file(f"../app/views/{name}.py", default_timeout=30)
     at.session_state.viewer = {"type": "guest"}
     for key, value in state.items():
         at.session_state[key] = value
@@ -123,10 +123,17 @@ def page(name, **state):
 
 
 def shown_titles(at):
-    # the shared card shows "**Title (year)**"
-    return [re.sub(r" \(\d{4}\)$", "", m.value.strip("*")) for m in at.markdown
-            if m.value.startswith("**")]
-
+    titles = []
+    for element in at.markdown:
+        match = re.search(
+            r'<div class="movie-card-title">(.*?)</div>',
+            element.value,
+        )
+        if match:
+            title = html.unescape(match.group(1))
+            title = re.sub(r" \(\d{4}\)$", "", title)
+            titles.append(title)
+    return titles
 
 def choose(at, key, genres):
     at.multiselect(key=key).set_value(genres)

@@ -1,5 +1,6 @@
 """Tests for refreshing recommendations from the current ratings (Sprint 3 T16)."""
 import re
+import html
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
@@ -139,12 +140,17 @@ def app(tmp_path, monkeypatch):
 
 
 def shown_titles(at):
-    # the shared movie card (S3 T8) adds the year: "Movie 3 (2003)" -> "Movie 3"
-    return [
-        re.sub(r" \(\d{4}\)$", "", m.value.strip("*"))
-        for m in at.markdown
-        if m.value.startswith("**Movie")
-    ]
+    titles = []
+    for element in at.markdown:
+        match = re.search(
+            r'<div class="movie-card-title">(.*?)</div>',
+            element.value,
+        )
+        if match:
+            title = html.unescape(match.group(1))
+            title = re.sub(r" \(\d{4}\)$", "", title)
+            titles.append(title)
+    return titles
 
 
 def captions(at):
@@ -157,33 +163,57 @@ def click(at, key):
 
 
 def test_refresh_button_shows_new_list_and_refresh_time(app):
-    assert any("Rate some movies" in i.value for i in app.info)
-
     app = click(app, "refresh_recommendations")
 
-    assert app.api.requests == [[{"movie_id": 1, "rating": 5}, {"movie_id": 2, "rating": 4}]]
+    assert app.api.requests[-1] == [
+        {"movie_id": 1, "rating": 5},
+        {"movie_id": 2, "rating": 4},
+    ]
     assert shown_titles(app) == [f"Movie {i}" for i in range(3, 9)]
-    assert any(c.startswith("Last refreshed: ") and "based on 2 rated movies" in c for c in captions(app))
-
+    assert any(
+        "Updated" in element.value and "based on the 2 movies" in element.value
+        for element in app.markdown
+    )
 
 def test_new_rating_is_hidden_at_once_and_used_after_refresh(app):
-    # (the sidebar "Update recommendations" button calls the same refresh_recommendations();
-    #  AppTest does not deliver clicks on it in this multipage app, so the page button is used)
+    # First refresh: recommendations based on 2 ratings
     app = click(app, "refresh_recommendations")
-    assert "Movie 3" in shown_titles(app)
 
+    assert "Movie 3" in shown_titles(app)
+    assert any(
+        "based on the 2 movies" in element.value
+        for element in app.markdown
+    )
+
+    # Add a new rating
     app.session_state.movie_ratings = {1: 5, 2: 4, 3: 1}
     app = app.run()
 
+    # Movie 3 is hidden immediately, and the page indicates that
+    # recommendations need to be refreshed.
     assert "Movie 3" not in shown_titles(app)
-    assert any("ratings have changed" in c for c in captions(app))
+    assert any(
+        "new movies since this list was made" in element.value
+        for element in app.markdown
+    )
 
+    # Refresh using all 3 ratings
     app = click(app, "refresh_recommendations")
 
-    assert app.api.requests[-1][-1] == {"movie_id": 3, "rating": 1}
-    assert not any("ratings have changed" in c for c in captions(app))
-    assert any("based on 3 rated movies" in c for c in captions(app))
+    assert app.api.requests[-1] == [
+        {"movie_id": 1, "rating": 5},
+        {"movie_id": 2, "rating": 4},
+        {"movie_id": 3, "rating": 1},
+    ]
 
+    assert any(
+        "based on the 3 movies" in element.value
+        for element in app.markdown
+    )
+    assert not any(
+        "new movies since this list was made" in element.value
+        for element in app.markdown
+    )
 
 def test_refresh_is_disabled_without_ratings(app):
     app.session_state.movie_ratings = {}

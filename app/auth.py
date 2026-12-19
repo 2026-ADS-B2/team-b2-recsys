@@ -34,6 +34,20 @@ def get_viewer() -> dict | None:
 def is_guest(viewer: dict | None) -> bool:
     return bool(viewer) and viewer["type"] == "guest"
 
+def account_label(viewer: dict) -> str:
+    if is_guest(viewer):
+        return "Guest"
+    return viewer.get("username", "Account")
+
+
+def account_hint(viewer: dict) -> str:
+    if is_guest(viewer):
+        return "Browsing as a guest. Ratings are not saved."
+    return f"Logged in as {viewer.get('username', 'account')}"
+
+
+def logout_label(viewer: dict) -> str:
+    return "Leave guest mode" if is_guest(viewer) else "Log out"
 
 def _clear_viewer_state() -> None:
     """Remove everything that belongs to the current viewer from the session."""

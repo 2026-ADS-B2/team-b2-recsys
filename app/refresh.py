@@ -28,7 +28,7 @@ def refresh_recommendations(catalog) -> None:
             st.session_state["recommendation_error_message"] = FALLBACK_MESSAGE
             st.session_state["_keep_recommendation_error_once"] = True
             st.session_state.pop("scroll_recommended_to_top", None)
-            st.switch_page("pages/popular_movies.py")
+            st.switch_page("views/popular_movies.py")
 
     st.session_state["scroll_recommended_to_top"] = True
-    st.switch_page("pages/recommended.py")
+    st.switch_page("views/recommended.py")

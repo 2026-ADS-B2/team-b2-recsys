@@ -97,3 +97,40 @@ def filter_items(
         and (not genres or genre_matches(genres_by_id.get(item["movie_id"]), genres))
         and (year is None or year_matches(years_by_id.get(item["movie_id"]), year))
     ]
+
+
+# --- sorting for the Popular movies page (S3 T17) ----------------------------------------------
+
+MOST_POPULAR = "Most popular"
+HIGHEST_RATED = "Highest rated"
+NEWEST = "Newest"
+OLDEST = "Oldest"
+TITLE_AZ = "Title A-Z"
+SORT_CHOICES = [MOST_POPULAR, HIGHEST_RATED, NEWEST, OLDEST, TITLE_AZ]
+MIN_RATINGS_TO_RANK = 10   # fewer ratings: the average is too noisy to put a movie first
+
+
+def sort_movies(movies: pd.DataFrame, sort_by: str = MOST_POPULAR) -> pd.DataFrame:
+    """Order a list of movies. "Most popular" keeps the catalog order (popularity_rank).
+
+    Movies with an unknown year go last for Newest / Oldest; movies with fewer than
+    MIN_RATINGS_TO_RANK ratings go after the others for Highest rated. Ties are broken by
+    popularity_rank, so the order is always the same.
+    """
+    if sort_by not in SORT_CHOICES:
+        raise ValueError(f"unknown sort: {sort_by!r}")
+    if movies.empty or sort_by == MOST_POPULAR:
+        return movies.sort_values("popularity_rank") if "popularity_rank" in movies else movies
+    if sort_by == HIGHEST_RATED:
+        enough = (movies["n_ratings"].fillna(0) >= MIN_RATINGS_TO_RANK).astype(int)
+        return movies.assign(_enough=enough).sort_values(
+            ["_enough", "mean_rating", "n_ratings", "popularity_rank"],
+            ascending=[False, False, False, True], na_position="last",
+        ).drop(columns="_enough")
+    if sort_by in (NEWEST, OLDEST):
+        return movies.sort_values(
+            ["year", "popularity_rank"], ascending=[sort_by == OLDEST, True], na_position="last"
+        )
+    return movies.assign(_key=movies["title"].str.casefold()).sort_values(
+        ["_key", "popularity_rank"]
+    ).drop(columns="_key")

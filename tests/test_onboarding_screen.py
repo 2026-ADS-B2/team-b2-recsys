@@ -1,6 +1,6 @@
 """Tests for the first-use rating screen (Sprint 3 T14)."""
 import re
-
+import html
 import numpy as np
 import pandas as pd
 import pytest
@@ -105,9 +105,17 @@ def texts(at):
 
 
 def card_titles(at):
-    return [re.sub(r" \(\d{4}\)$", "", t.strip("*")) for t in texts(at)
-            if t.startswith("**Movie")]
-
+    titles = []
+    for element in at.markdown:
+        match = re.search(
+            r'<div class="movie-card-title">(.*?)</div>',
+            element.value,
+        )
+        if match:
+            title = html.unescape(match.group(1))
+            title = re.sub(r" \(\d{4}\)$", "", title)
+            titles.append(title)
+    return titles
 
 def continue_button(at):
     return at.button(key="onboarding_continue")
