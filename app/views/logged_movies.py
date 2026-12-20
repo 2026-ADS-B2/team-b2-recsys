@@ -5,6 +5,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.details_nav import DetailsNav
 from app.filter_bar import render_filter_bar
 from app.logged_movies import rated_movies
 from app.movie_card import render_movie_grid
@@ -68,7 +69,13 @@ elif filtered_movies.empty:
     st.info("No rated movies match your search, genre and year filters. Try changing or clearing them.")
 else:
     st.caption(f"{len(filtered_movies)} movie{'' if len(filtered_movies) == 1 else 's'}")
-    render_movie_grid(page_movies, set(catalog["movie_id"]), key_prefix="logged_")
+    render_movie_grid(
+        page_movies, set(catalog["movie_id"]), key_prefix="logged_",
+        nav=DetailsNav(
+            [int(movie_id) for movie_id in filtered_movies["movie_id"]],
+            offset=page_start, wrap=False, page_key="logged_page", page_size=page_size,
+        ),
+    )
 
 new_page = render_pager(
     st.session_state.logged_page, total_pages, key_prefix="logged",

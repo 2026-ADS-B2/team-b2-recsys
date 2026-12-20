@@ -13,7 +13,7 @@ from app.brand import brand_html
 def render_topbar(viewer: dict, show_update: bool = False) -> None:
     """Draw the bar. (`show_update` is kept so old callers still work; there is no such button now.)"""
     with st.container(key="topbar"):
-        brand_col, _, user_col, logout_col = st.columns([3, 4.4, 3, 2], vertical_alignment="center")
+        brand_col, _, user_col, logout_col = st.columns([3, 5.4, 2.4, 1.6], vertical_alignment="center")
         brand_col.markdown(brand_html("brand"), unsafe_allow_html=True)
         # a disabled button: same component (and so same height and baseline) as the log-out button
         user_col.button(

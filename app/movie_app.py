@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.auth import require_viewer
 from app.brand import BRAND_NAME
+from app.movie_card import RATING_ERROR, RATING_ERROR_KEY
 from app.onboarding_screen import (
     FIRST_RECOMMENDATIONS_KEY,
     onboarding_done,
@@ -50,6 +51,8 @@ load_viewer_ratings(viewer)
 # The onboarding screen is the only page until Continue (no page navigation yet).
 if not onboarding_done():
     render_topbar(viewer)
+    if st.session_state.pop(RATING_ERROR_KEY, False):
+        st.error(RATING_ERROR)
     st.navigation(
         [st.Page(lambda: render_onboarding(catalog), title="Welcome", url_path="welcome")],
         position="hidden",
@@ -80,6 +83,9 @@ render_topbar(viewer)
 # database, so the first recommendations are requested right away (a guest gets them after onboarding).
 if not st.session_state.get("recommendations") and load_viewer_ratings(viewer):
     refresh_recommendations(catalog)
+
+if st.session_state.pop(RATING_ERROR_KEY, False):
+    st.error(RATING_ERROR)
 
 error_message = st.session_state.get("recommendation_error_message")
 if error_message:

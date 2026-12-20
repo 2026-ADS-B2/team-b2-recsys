@@ -19,6 +19,7 @@ import sqlite3
 import streamlit as st
 
 from app.auth import get_viewer, is_guest
+from app.details_nav import DetailsNav
 from app.filter_bar import render_filter_bar
 from app.movie_card import render_movie_grid
 from app.page_header import page_header
@@ -125,7 +126,13 @@ def render_onboarding(catalog) -> None:
             + (f" The first {picks} are popular picks from every genre."
                if sort_by == SORT_OPTIONS[0] and len(movies) == len(selection) else "")
         )
-        render_movie_grid(page_movies, known_movie_ids)
+        render_movie_grid(
+            page_movies, known_movie_ids,
+            nav=DetailsNav(
+                [int(movie_id) for movie_id in movies["movie_id"]],
+                offset=(page - 1) * PAGE_SIZE, wrap=False, page_key=PAGE_KEY, page_size=PAGE_SIZE,
+            ),
+        )
 
         new_page = render_pager(
             page, total_pages, key_prefix="onboarding",

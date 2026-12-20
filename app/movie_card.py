@@ -32,8 +32,18 @@ from app.card_html import (  # noqa: F401  (re-exported: other modules and tests
     short_rating,
     title_html,
 )
+from app.details_nav import DetailsNav
 from app.movie_details import open_movie_details
-from app.ratings_state import record_rating
+from app.ratings_state import apply_star_change, show_saved_stars
+
+RATING_ERROR_KEY = "_card_rating_error"
+RATING_ERROR = "Your rating could not be saved. Please try again."
+
+
+def _card_stars_changed(movie_id: int, known_movie_ids, widget_key: str) -> None:
+    """The viewer clicked the card's stars (or the selected star again, to remove the rating)."""
+    if not apply_star_change(movie_id, st.session_state.get(widget_key), known_movie_ids):
+        st.session_state[RATING_ERROR_KEY] = True
 
 
 def _card_id(movie_id) -> str:
@@ -47,13 +57,15 @@ def render_movie_card(
     note: str | None = None,
     compact: bool = False,
     reserve_note: bool = False,
+    nav: dict | None = None,
 ) -> None:
     """Draw one movie card. `movie` is a catalog row (pandas Series) or a dict.
 
     `note` is an optional extra line, e.g. the match score on the Recommended page.
     `compact` draws the small version used in the horizontal rails: poster and title only;
     the viewer rates it in the details window. `key_prefix` must differ for every place where
-    the same movie can be drawn on one page.
+    the same movie can be drawn on one page. `nav` (from `DetailsNav.at`) tells the details window
+    which list this card belongs to, for its Previous / Next buttons.
     """
     movie = dict(movie)
     movie_id = movie.get("movie_id")
@@ -84,22 +96,21 @@ def render_movie_card(
 
             if has_id:
                 movie_id = int(movie_id)
-                ratings = st.session_state.setdefault("movie_ratings", {})
-
-                # show the viewer's saved rating (st.feedback counts stars from 0)
-                if movie_id in ratings and rating_key not in st.session_state:
-                    st.session_state[rating_key] = ratings[movie_id] - 1
-
-                stars = st.feedback("stars", key=rating_key)
-                if stars is not None:
-                    record_rating(movie_id, stars + 1, known_movie_ids)
+                # The stars keep one fixed key and always show the saved rating (see show_saved_stars);
+                # only a click on them changes it. Their returned value is never used: after the details
+                # window changed a rating an old value could come back and overwrite the new rating.
+                show_saved_stars(rating_key, movie_id)
+                st.feedback(
+                    "stars", key=rating_key,
+                    on_change=_card_stars_changed, args=(movie_id, known_movie_ids, rating_key),
+                )
 
             link = imdb_link(movie.get("imdb_url"))
             if link:
                 st.link_button("View on IMDb", link)
 
     if open_clicked:
-        open_movie_details(movie, known_movie_ids, card_key=None if compact else rating_key)
+        open_movie_details(movie, known_movie_ids, nav=nav)
 
 
 def render_hero_carousel(slides, known_movie_ids=None) -> None:
@@ -114,6 +125,7 @@ def render_hero_carousel(slides, known_movie_ids=None) -> None:
     if not slides:
         return
     clicked = None
+    clicked_index = 0
     with st.container(key="herobanner"):
         st.markdown(hero_carousel_html(slides), unsafe_allow_html=True)
         for index, (movie, _) in enumerate(slides):
@@ -123,11 +135,14 @@ def render_hero_carousel(slides, known_movie_ids=None) -> None:
                 type="primary",
                 icon=":material/play_arrow:",
             ):
-                clicked = movie
+                clicked, clicked_index = movie, index
     with st.container(key="herojs"):     # the script that moves the banner (invisible, see styles.py)
         st.iframe(hero_script_js(), height=1)
     if clicked is not None:
-        open_movie_details(clicked, known_movie_ids, card_key=None)
+        # the banner is a short list: after the last pick the arrows go back to the first
+        ids = [int(m["movie_id"]) for m, _ in slides if not is_missing(m.get("movie_id"))]
+        nav = DetailsNav(ids, wrap=True).at(clicked_index) if len(ids) == len(slides) else None
+        open_movie_details(clicked, known_movie_ids, nav=nav)
 
 
 def render_hero(movie, known_movie_ids=None, note: str | None = None, key_prefix: str = "hero_") -> None:
@@ -152,12 +167,17 @@ def render_poster_rail(
     if not movies:
         return
     notes = list(notes)[:limit] if notes is not None else [None] * len(movies)
+    # a row is a short list: in the details window the arrows go round (last -> first)
+    nav = _details_nav(movies, wrap=True)
 
     with st.container(key=f"band{tone}_{key_prefix}"):      # tone "a"/"b": bands alternate (see styles.py)
         st.markdown(rail_title_html(heading, caption), unsafe_allow_html=True)
         with st.container(horizontal=True, gap="medium", key=f"rail_{key_prefix}"):
-            for movie, note in zip(movies, notes):
-                render_movie_card(movie, known_movie_ids, key_prefix, note, compact=True)
+            for position, (movie, note) in enumerate(zip(movies, notes)):
+                render_movie_card(
+                    movie, known_movie_ids, key_prefix, note, compact=True,
+                    nav=nav.at(position) if nav else None,
+                )
 
 
 # Names used before T17, kept so nothing that imports them breaks.
@@ -169,21 +189,38 @@ def render_poster_carousel(movies, heading: str = "More to discover") -> None:
     render_poster_rail(movies, heading, key_prefix="carousel_")
 
 
-def render_movie_grid(movies, known_movie_ids=None, key_prefix: str = "", per_row: int = 5, notes=None) -> None:
+def _details_nav(movies, wrap: bool) -> DetailsNav | None:
+    """The details-window list for movies that are all drawn on screen (None if one has no id)."""
+    ids = [movie.get("movie_id") for movie in movies]
+    if not ids or any(is_missing(movie_id) for movie_id in ids):
+        return None
+    return DetailsNav([int(movie_id) for movie_id in ids], wrap=wrap)
+
+
+def render_movie_grid(
+    movies, known_movie_ids=None, key_prefix: str = "", per_row: int = 5, notes=None,
+    nav: DetailsNav | None = None,
+) -> None:
     """Draw movies (a DataFrame or a list of dicts) as rows of shared cards.
 
     `notes` is an optional list with one extra line per movie (or None).
+    `nav` is the whole list these cards are a page of (ids, where this page starts, the page counter),
+    so the details window can go on past the page; without it the window moves among the cards shown.
     """
     if isinstance(movies, pd.DataFrame):
         movies = [row for _, row in movies.iterrows()]
     notes = notes if notes is not None else [None] * len(movies)
     reserve_note = any(notes)
+    nav = nav or _details_nav(movies, wrap=False)
     for row_start in range(0, len(movies), per_row):
         columns = st.columns(per_row)
         row = zip(movies[row_start : row_start + per_row], notes[row_start : row_start + per_row])
-        for column, (movie, note) in zip(columns, row):
+        for offset, (column, (movie, note)) in enumerate(zip(columns, row)):
             with column:
-                render_movie_card(movie, known_movie_ids, key_prefix, note, reserve_note=reserve_note)
+                render_movie_card(
+                    movie, known_movie_ids, key_prefix, note, reserve_note=reserve_note,
+                    nav=nav.at(row_start + offset) if nav else None,
+                )
 
 
 def recommendation_card_data(

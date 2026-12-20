@@ -46,6 +46,19 @@ def save_rating(user_id: int, movie_id: int, rating: int, known_movie_ids=None, 
         conn.close()
 
 
+def delete_rating(user_id: int, movie_id: int, db_path=None) -> None:
+    """Remove the account's rating for a movie (nothing happens if it has none)."""
+    conn = connect(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "DELETE FROM ratings WHERE user_id = ? AND movie_id = ?",
+                (user_id, movie_id),
+            )
+    finally:
+        conn.close()
+
+
 def get_ratings(user_id: int, db_path=None) -> dict[int, int]:
     """Return {movie_id: rating} for this account only, oldest rating first.
 
