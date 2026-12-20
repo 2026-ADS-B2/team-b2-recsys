@@ -262,6 +262,19 @@ Stop with `docker compose down`. The model is kept in Docker volumes between res
 
 Docker keeps its own MLflow store (`mlstore` and `mlruns` volumes) because the local `mlflow.db` stores file paths from your computer, which do not exist inside the containers.
 
+## Live demo (Hugging Face Space)
+
+The movie app is deployed at **https://huggingface.co/spaces/ejakovleva8/moviemap**.
+
+The Space runs `deploy/Dockerfile`: one container with the API (internal) and the movie app. The kNN model is trained and registered as `@champion` while the image is built. Render does not have DVC access, so `deploy/data/processed/` holds a snapshot of the processed data. Accounts on the live demo are temporary and reset when the Space restarts.
+
+To update the Space after changes:
+
+```bash
+bash deploy/prepare_space.sh
+hf upload ejakovleva8/moviemap build/space . --repo-type space --commit-message "Update Moviemap"
+```
+
 ## Local user and rating database
 
 Registered users and their movie ratings are stored in a local SQLite file, `db/recsys.db`.
