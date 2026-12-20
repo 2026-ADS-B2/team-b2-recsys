@@ -148,7 +148,7 @@ def test_account_stays_on_welcome_screen_if_saving_fails(env, monkeypatch):
     at.session_state.movie_ratings = dict(FIVE)
     at = press_continue(at.run())
 
-    assert "Welcome! 🎬" in titles(at)
+    assert "What do you like to watch?" in titles(at)
     assert any("could not be saved" in e.value for e in at.error)
     assert "onboarding_complete" not in at.session_state or not at.session_state["onboarding_complete"]
     assert not onboarding_completed(user_id, db_path=db)
@@ -167,7 +167,7 @@ def test_returning_account_skips_onboarding_after_login(env):
     at = at.run()
 
     assert at.session_state.onboarding_complete is True
-    assert "Welcome! 🎬" not in titles(at)
+    assert "What do you like to watch?" not in titles(at)
     assert "Recommended" in titles(at)
 
 
@@ -181,7 +181,7 @@ def test_new_account_sees_onboarding_after_login(env):
     next(b for b in at.button if b.label == "Log in").click()
     at = at.run()
 
-    assert "Welcome! 🎬" in titles(at)
+    assert "What do you like to watch?" in titles(at)
 
 
 def test_guest_continue_keeps_ratings_in_session_only(env):

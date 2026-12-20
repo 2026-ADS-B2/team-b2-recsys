@@ -5,11 +5,13 @@ A viewer is either:
   * a guest:     st.session_state.viewer == {"type": "guest"}
 Guests have no user id and nothing about them is ever written to the database.
 
+The viewer's name and the log-out button are drawn by the top bar (`app/topbar.py`).
 Other pages should call `require_viewer()` once at the top of the script and use
 `is_guest(viewer)` / `viewer["user_id"]` to decide where ratings are stored.
 """
 import streamlit as st
 
+from app.brand import BRAND_TAGLINE, brand_html
 from src.storage.users import RegistrationError, authenticate, register_user
 
 VIEWER_KEY = "viewer"
@@ -38,7 +40,8 @@ def is_guest(viewer: dict | None) -> bool:
 def _clear_viewer_state() -> None:
     """Remove everything that belongs to the current viewer from the session."""
     for key in list(st.session_state.keys()):
-        if key in ACCOUNT_STATE_KEYS or key.startswith("rating_"):
+        # star widgets: "rating_<id>", "rec_rating_<id>", "logged_rating_<id>", "dlg_rating_<id>"
+        if key in ACCOUNT_STATE_KEYS or "rating_" in key:
             del st.session_state[key]
 
 
@@ -115,42 +118,59 @@ def _render_register_form() -> None:
 
 
 def render_entry_screen() -> None:
-    st.title("Movie Recommender 🎬")
-    st.write("Log in or create an account to keep your ratings, or just look around as a guest.")
+    # Plain pages are hidden here: the viewer is not in the app yet, so no navigation is shown.
+    # centred column: the screen is made for a desktop browser
+    _, centre, _ = st.columns([1, 2.2, 1])
+    with centre:
+        st.markdown(
+            brand_html("entry-brand")
+            + '<h1 class="entry-title">Your next favourite film is a few ratings away.</h1>'
+            f'<p class="entry-lede">{BRAND_TAGLINE} Log in to keep your ratings, or look around first.</p>',
+            unsafe_allow_html=True,
+        )
 
-    login_tab, register_tab = st.tabs(["Log in", "Create account"])
-    with login_tab:
-        _render_login_form()
-    with register_tab:
-        _render_register_form()
+        login_tab, register_tab = st.tabs(["Log in", "Create account"])
+        with login_tab:
+            _render_login_form()
+        with register_tab:
+            _render_register_form()
 
-    st.divider()
-    st.subheader("Just want to try it?")
-    st.caption(
-        "Guest ratings are only kept while this browser tab is open. "
-        "They are not saved to any account."
-    )
-    if st.button("Continue as guest"):
-        _start_guest_session()
-        st.rerun()
+        st.markdown(
+            '<div class="guest-box"><p class="guest-title">Just browsing?</p>'
+            '<p class="guest-text">You can try the app without an account. '
+            "Your ratings will disappear when you close this tab.</p></div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("Continue as guest"):
+            _start_guest_session()
+            st.rerun()
 
 
-def render_account_sidebar(viewer: dict) -> None:
-    """Show who is using the app and a log-out button (call inside the page script)."""
-    with st.sidebar:
-        if is_guest(viewer):
-            st.caption("Browsing as **guest**. Ratings are not saved.")
-            st.button("Leave guest mode", on_click=log_out, width="stretch")
-        else:
-            st.caption(f"Logged in as **{viewer['username']}**")
-            st.button("Log out", on_click=log_out, width="stretch")
+def account_label(viewer: dict) -> str:
+    """The short text shown next to the log-out button."""
+    if is_guest(viewer):
+        return "Guest mode"
+    return f"Signed in as {viewer['username']}"
+
+
+def account_hint(viewer: dict) -> str | None:
+    """The explanation for the label above (shown as a tooltip), only needed for guests."""
+    return "Ratings made as a guest are not saved. Create an account to keep them." if is_guest(viewer) else None
+
+
+def logout_label(viewer: dict) -> str:
+    return "Leave guest mode" if is_guest(viewer) else "Log out"
 
 
 def require_viewer() -> dict:
     """Return the current viewer, or show the entry screen and stop the script."""
     viewer = get_viewer()
     if viewer is None:
-        render_entry_screen()
+        # Run the entry screen as the only (hidden) page: otherwise the Recommended / Popular /
+        # Rated tabs of the previous viewer would stay on screen after leaving guest mode or logging out.
+        st.navigation(
+            [st.Page(render_entry_screen, title="Sign in", url_path="signin")],
+            position="hidden",
+        ).run()
         st.stop()
-    render_account_sidebar(viewer)
     return viewer

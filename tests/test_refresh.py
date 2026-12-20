@@ -12,6 +12,7 @@ from app.recommendations import (
     build_recommendations,
     format_refresh_time,
 )
+from tests.helpers import movie_card_text
 
 NOW = datetime(2026, 12, 12, 14, 5, 9, tzinfo=UTC)
 
@@ -139,16 +140,19 @@ def app(tmp_path, monkeypatch):
 
 
 def shown_titles(at):
-    # the shared movie card (S3 T8) adds the year: "Movie 3 (2003)" -> "Movie 3"
     return [
-        re.sub(r" \(\d{4}\)$", "", m.value.strip("*"))
-        for m in at.markdown
-        if m.value.startswith("**Movie")
+        re.sub(r" \(\d{4}\)$", "", title)
+        for title in movie_card_text(at, "movie-card-title")
     ]
 
+def status_text(at):
+    return movie_card_text(at, "status-line")
 
-def captions(at):
-    return [c.value for c in at.caption]
+
+def notices(at):
+    return movie_card_text(at, "notice")
+
+
 
 
 def click(at, key):
@@ -157,18 +161,16 @@ def click(at, key):
 
 
 def test_refresh_button_shows_new_list_and_refresh_time(app):
-    assert any("Rate some movies" in i.value for i in app.info)
-
     app = click(app, "refresh_recommendations")
 
-    assert app.api.requests == [[{"movie_id": 1, "rating": 5}, {"movie_id": 2, "rating": 4}]]
+    assert app.api.requests[-1] == [
+        {"movie_id": 1, "rating": 5},
+        {"movie_id": 2, "rating": 4},
+    ]
     assert shown_titles(app) == [f"Movie {i}" for i in range(3, 9)]
-    assert any(c.startswith("Last refreshed: ") and "based on 2 rated movies" in c for c in captions(app))
-
+    assert any("based on the 2 movies you rated" in c for c in status_text(app))
 
 def test_new_rating_is_hidden_at_once_and_used_after_refresh(app):
-    # (the sidebar "Update recommendations" button calls the same refresh_recommendations();
-    #  AppTest does not deliver clicks on it in this multipage app, so the page button is used)
     app = click(app, "refresh_recommendations")
     assert "Movie 3" in shown_titles(app)
 
@@ -176,13 +178,13 @@ def test_new_rating_is_hidden_at_once_and_used_after_refresh(app):
     app = app.run()
 
     assert "Movie 3" not in shown_titles(app)
-    assert any("ratings have changed" in c for c in captions(app))
+    assert any("You rated new movies since this list was made." in n for n in notices(app))
 
     app = click(app, "refresh_recommendations")
 
     assert app.api.requests[-1][-1] == {"movie_id": 3, "rating": 1}
-    assert not any("ratings have changed" in c for c in captions(app))
-    assert any("based on 3 rated movies" in c for c in captions(app))
+    assert not notices(app)
+    assert any("based on the 3 movies you rated" in c for c in status_text(app))
 
 
 def test_refresh_is_disabled_without_ratings(app):

@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 
 from app.movie_card import imdb_link, normalize_title, poster_url, rating_summary
 from src.data.catalog import PLACEHOLDER_IMAGE
+from tests.helpers import movie_card_text
 
 
 def test_title_article_moves_to_front():
@@ -28,8 +29,8 @@ def test_missing_title_and_year():
 
 
 def test_rating_summary():
-    assert rating_summary(4.134, 329) == "★ 4.13 / 5 · 329 ratings"
-    assert rating_summary(3.0, 1) == "★ 3.00 / 5 · 1 rating"
+    assert rating_summary(4.134, 329) == "★ 4.1 (329 ratings)"
+    assert rating_summary(3.0, 1) == "★ 3.0 (1 rating)"
 
 
 def test_rating_summary_without_ratings():
@@ -67,8 +68,8 @@ def run_card(movie: dict) -> AppTest:
 def test_card_renders_with_all_fields_missing():
     at = run_card({})
     assert not at.exception
-    assert any("Untitled movie" in m.value for m in at.markdown)
-    assert any("No ratings yet" in c.value for c in at.caption)
+    assert movie_card_text(at, "movie-card-title") == ["Untitled movie"]
+    assert movie_card_text(at, "frame-rating") == ["No ratings yet"]
 
 
 def test_card_renders_full_movie():
@@ -78,12 +79,22 @@ def test_card_renders_full_movie():
         "imdb_url": "https://www.imdb.com/title/tt0133093/", "image_url": None,
     })
     assert not at.exception
-    assert any("The Matrix (1999)" in m.value for m in at.markdown)
-    assert any("278 ratings" in c.value for c in at.caption)
+    assert movie_card_text(at, "movie-card-title") == ["The Matrix (1999)"]
+    assert "278 ratings" in movie_card_text(at, "frame-rating")[0]
+
+
+def test_card_escapes_title_markup():
+    at = run_card({"title": "<script>alert(1)</script>"})
+
+    assert not at.exception
+    title_element = next(m.value for m in at.markdown if "movie-card-title" in m.value)
+    assert "<script>" not in title_element
+    assert "&lt;script&gt;" in title_element
 
 
 def test_recommendation_uses_catalog_fields_and_match_score():
     import pandas as pd
+
     from app.movie_card import recommendation_card_data
 
     catalog_by_id = pd.DataFrame({
@@ -94,7 +105,9 @@ def test_recommendation_uses_catalog_fields_and_match_score():
 
     movie, note = recommendation_card_data({"movie_id": 2571, "title": "Matrix, The", "score": 0.873}, catalog_by_id)
     assert movie["n_ratings"] == 278 and movie["movie_id"] == 2571
-    assert note == "Match score: 0.87"
+    assert note == "Best match"
+    _, note = recommendation_card_data({"movie_id": 2571, "title": "Matrix, The", "score": 0.5}, catalog_by_id, top_score=0.873)
+    assert note == "Worth a look"
 
     movie, note = recommendation_card_data({"movie_id": 1, "title": "Toy Story", "source": "popular"}, catalog_by_id)
     assert movie == {"movie_id": 1, "title": "Toy Story"}
