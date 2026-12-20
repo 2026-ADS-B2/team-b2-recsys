@@ -1142,6 +1142,25 @@ h2.rail-title::after { flex: 0 0 100%; margin-top: 0.5rem; }
 [role="dialog"] .stLinkButton { width: 100%; }
 [role="dialog"] .stLinkButton > a { display: flex; width: 100%; justify-content: center; white-space: nowrap; }
 
+/* =====================================================================
+   17. TOP 5 BANNER: space above the "Synopsis and trailer" button, smaller number buttons
+   ===================================================================== */
+@media (min-width: 761px) {
+    /* the chip ("Good match") no longer touches the button below it */
+    .hero-slide { padding-bottom: calc(var(--hp) + 4.9rem); }
+}
+@media (max-width: 760px) {
+    .hero-chips { margin-bottom: 0.4rem; }
+}
+.hero-dot {
+    min-width: 36px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 0.5rem;
+    font-size: 0.9rem;
+}
+.hero-controls { gap: 0.35rem; }
+
 """
 
 
