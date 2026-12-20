@@ -1161,6 +1161,23 @@ h2.rail-title::after { flex: 0 0 100%; margin-top: 0.5rem; }
 }
 .hero-controls { gap: 0.35rem; }
 
+/* =====================================================================
+   18. SECTION HEADINGS: a thin divider between the title and its subtitle, subtitle a little quieter
+   ===================================================================== */
+h2.rail-title { align-items: center; column-gap: 0.2rem; }
+h2.rail-title .rail-caption {
+    padding-left: 1rem;
+    margin-left: 0.6rem !important;
+    border-left: 1px solid var(--line-strong);
+    color: var(--muted) !important;
+    font-size: 0.92rem !important;
+    font-weight: 500;
+    line-height: 1.25;
+}
+@media (max-width: 640px) {
+    h2.rail-title .rail-caption { padding-left: 0; margin-left: 0 !important; border-left: 0; }
+}
+
 """
 
 
