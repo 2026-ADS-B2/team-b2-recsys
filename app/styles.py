@@ -1178,8 +1178,50 @@ h2.rail-title .rail-caption {
     h2.rail-title .rail-caption { padding-left: 0; margin-left: 0 !important; border-left: 0; }
 }
 
-"""
+/* onboarding progress line */
+.stProgress [data-testid="stMarkdownContainer"] p {
+    font-family: "Source Sans", "Source Sans Pro", "Source Sans 3", sans-serif !important;
+    font-size: 1.3rem !important;
+}
 
+/* filter bar and its buttons: one font, one size, faded until hovered */
+[class*="st-key-filterbar"] input,
+[class*="st-key-filterbar"] input::placeholder,
+[class*="st-key-filterbar"] [data-baseweb="select"],
+[class*="st-key-filterbar"] [data-baseweb="select"] *,
+[class*="st-key-filterbar"] .stButton > button p,
+[class*="st-key-onboarding_continue"] .stButton > button p {
+    font-family: "Source Sans", "Source Sans Pro", "Source Sans 3", sans-serif !important;
+    font-size: 1.1rem !important;
+    font-weight: 400 !important;
+}
+[class*="st-key-filterbar"] input,
+[class*="st-key-filterbar"] input::placeholder,
+[class*="st-key-filterbar"] [data-baseweb="select"] *,
+[class*="st-key-filterbar"] .stButton > button p { color: var(--muted) !important; }
+
+[class*="st-key-filterbar"] [data-baseweb="input"],
+[class*="st-key-filterbar"] [data-baseweb="select"] > div,
+[class*="st-key-filterbar"] .stButton > button {
+    opacity: 0.7;
+    transition: opacity 0.3s ease;
+}
+[class*="st-key-filterbar"] [data-baseweb="input"]:hover,
+[class*="st-key-filterbar"] [data-baseweb="input"]:focus-within,
+[class*="st-key-filterbar"] [data-baseweb="select"] > div:hover,
+[class*="st-key-filterbar"] [data-baseweb="select"] > div:focus-within,
+[class*="st-key-filterbar"] .stButton > button:hover { opacity: 1; }
+
+/* fields and buttons the same height, text centred */
+[class*="st-key-filterbar"] [data-baseweb="input"],
+[class*="st-key-filterbar"] [data-baseweb="select"] > div {
+    min-height: 3rem;
+    align-items: center;
+}
+[class*="st-key-filterbar"] .stButton > button,
+[class*="st-key-onboarding_continue"] .stButton > button { min-height: 3rem; height: 3rem; }
+
+"""
 
 def apply_global_styles():
     """Inject the app stylesheet (call once at the top of the main script)."""
