@@ -1,0 +1,22 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.DS_Store
+
+# local data and state: mounted as volumes, never baked into the image
+data
+db
+mlruns
+mlartifacts
+mlflow.db
+.dvc/cache
+.dvc/tmp
+.dvc/config.local
+
+# secrets
+.env
+.streamlit/secrets.toml

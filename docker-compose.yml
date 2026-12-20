@@ -1,0 +1,56 @@
+# Run everything with Docker (S3 T19). See "Run with Docker" in the README.
+#   docker compose build
+#   docker compose run --rm train     # once: train the kNN model and register it as @champion
+#   docker compose up                 # API :8000, movie app :8502, dashboard :8501
+
+x-base: &base
+  build: .
+  image: team-b2-recsys
+
+services:
+  train:
+    <<: *base
+    profiles: ["setup"]
+    command: sh -c "python src/models/train_knn.py && python src/models/register.py reports/knn_run.json"
+    volumes:
+      - ./data:/app/data:ro
+      - mlstore:/app/mlstore
+      - mlruns:/app/mlruns
+
+  api:
+    <<: *base
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - mlstore:/app/mlstore
+      - mlruns:/app/mlruns
+
+  app:
+    <<: *base
+    command: streamlit run app/movie_app.py --server.port 8502 --server.address 0.0.0.0 --server.headless true
+    ports:
+      - "8502:8502"
+    environment:
+      RECSYS_API_URL: http://api:8000
+      RECSYS_DB_PATH: /app/db/recsys.db
+      TMDB_READ_ACCESS_TOKEN: ${TMDB_READ_ACCESS_TOKEN:-}
+    volumes:
+      - ./data:/app/data:ro
+      - ./db:/app/db
+    depends_on:
+      - api
+
+  dashboard:
+    <<: *base
+    command: streamlit run app/dashboard.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+      - ./reports:/app/reports:ro
+
+volumes:
+  mlstore:
+  mlruns:
