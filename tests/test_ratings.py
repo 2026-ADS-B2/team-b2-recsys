@@ -44,10 +44,11 @@ def test_accounts_cannot_see_each_others_ratings(db):
     boris = register_user("boris", "password123")
 
     save_rating(anna, 10, 5)
-    save_rating(boris, 20, 1)
+    save_rating(boris, 10, 1)
+    save_rating(anna, 10, 2)
 
-    assert get_ratings(anna) == {10: 5}
-    assert get_ratings(boris) == {20: 1}
+    assert get_ratings(anna) == {10: 2}
+    assert get_ratings(boris) == {10: 1}
 
 
 def test_ratings_survive_app_restart(db):
