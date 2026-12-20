@@ -242,6 +242,26 @@ The dashboard uses `reports/quality.json` for dataset statistics and quality che
 
 The dashboard can be run independently of MLflow and the API.
 
+## Run with Docker
+
+The API, the movie app and the data dashboard run together with Docker Compose. You need Docker Desktop running and the data downloaded with `dvc pull` (the containers read `data/` from your folder).
+
+```bash
+docker compose build             # build the image (again after code or requirements change)
+docker compose run --rm train    # once: train the kNN model and register it as @champion
+docker compose up -d             # start everything in the background
+```
+
+| Service | URL |
+|---|---|
+| Movie app | http://localhost:8502 |
+| Data dashboard | http://localhost:8501 |
+| API docs | http://localhost:8000/docs |
+
+Stop with `docker compose down`. The model is kept in Docker volumes between restarts; `docker compose down -v` deletes it, and you then need to run `train` again. Accounts and ratings are stored in your local `db/` folder, so the same logins work with and without Docker. The TMDB token is optional: `TMDB_READ_ACCESS_TOKEN=... docker compose up -d`.
+
+Docker keeps its own MLflow store (`mlstore` and `mlruns` volumes) because the local `mlflow.db` stores file paths from your computer, which do not exist inside the containers.
+
 ## Local user and rating database
 
 Registered users and their movie ratings are stored in a local SQLite file, `db/recsys.db`.
