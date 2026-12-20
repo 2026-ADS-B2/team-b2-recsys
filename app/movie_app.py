@@ -5,15 +5,37 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.recommendations import (
-    N_RECOMMENDATIONS,
-    RecommendationError,
-    fetch_recommendations,
-    popular_fallback,
+from app.auth import require_viewer
+from app.brand import BRAND_NAME
+from app.movie_card import RATING_ERROR, RATING_ERROR_KEY
+from app.onboarding_screen import (
+    FIRST_RECOMMENDATIONS_KEY,
+    onboarding_done,
+    render_onboarding,
 )
+from app.ratings_state import load_viewer_ratings
+from app.refresh import refresh_recommendations
+from app.styles import apply_global_styles
+from app.topbar import render_topbar
 from src.data.catalog import load_catalog
+from src.storage.database import init_db
 
-st.set_page_config(page_title="Movie Recommender", layout="wide")
+FAVICON = Path(__file__).resolve().parent / "assets" / "favicon.png"   # terracotta map pin (visible on dark tabs)
+st.set_page_config(page_title=f"{BRAND_NAME} | Movie recommender", page_icon=str(FAVICON), layout="wide")
+apply_global_styles()
+
+@st.cache_resource
+def setup_database():
+    """Create the user/rating database once per app process (S3 T1)."""
+    return init_db()
+
+
+setup_database()
+
+# S3 T3: show the log in / register screen until the viewer has logged in.
+# `viewer` is {"type": "account", "user_id", "username"}.
+viewer = require_viewer()
+
 
 @st.cache_data
 def get_catalog():
@@ -22,186 +44,51 @@ def get_catalog():
 
 catalog = get_catalog()
 
-if "movie_ratings" not in st.session_state:
-    st.session_state.movie_ratings = {}
+# S3 T5: an account's saved ratings are loaded from the database; a guest starts empty.
+load_viewer_ratings(viewer)
 
-# App title
-st.title("Movie Recommender 🎬")
-st.write("Find your next watch!")
+# S3 T14: a new viewer rates at least five movies before using the app.
+# The onboarding screen is the only page until Continue (no page navigation yet).
+if not onboarding_done():
+    render_topbar(viewer)
+    if st.session_state.pop(RATING_ERROR_KEY, False):
+        st.error(RATING_ERROR)
+    st.navigation(
+        [st.Page(lambda: render_onboarding(catalog), title="Welcome", url_path="welcome")],
+        position="hidden",
+    ).run()
+    st.stop()
 
+if not st.session_state.pop("_keep_recommendation_error_once", False):
+    st.session_state.pop("recommendation_error_message", None)
 
-# Filled at the end of the script, once this run's ratings are known
-recommendations_area = st.container()
-
-st.subheader("Browse movies")
-
-search_query = st.text_input("Search by title")
-
-available_genres = sorted(
-    {
-        genre
-        for movie_genres in catalog["genres"]
-        for genre in movie_genres
-    }
+# S3 T17: the three pages are the top navigation bar (like a streaming service).
+selected_page = st.navigation(
+    [
+        st.Page("views/recommended.py", title="Recommended", default=True),
+        st.Page("views/popular_movies.py", title="Popular movies"),
+        st.Page("views/logged_movies.py", title="Rated by you"),
+    ],
+    position="top",
 )
 
-selected_genres = st.multiselect("Filter by genre", available_genres)
+# S3 T15: right after onboarding, request the first recommendations and open Recommended
+# (or Popular movies with a warning if the service is down).
+if st.session_state.pop(FIRST_RECOMMENDATIONS_KEY, False):
+    refresh_recommendations(catalog)
 
-filtered_catalog = catalog
+render_topbar(viewer)
 
-if search_query:
-    filtered_catalog = filtered_catalog[
-        filtered_catalog["title"].str.contains(
-            search_query,
-            case=False,
-            na=False,
-            regex=False,
-        )
-    ]
+# An account that logs in again opens straight on a loaded Recommended page: its ratings are in the
+# database, so the first recommendations are requested right away (a guest gets them after onboarding).
+if not st.session_state.get("recommendations") and load_viewer_ratings(viewer):
+    refresh_recommendations(catalog)
 
-if selected_genres:
-    filtered_catalog = filtered_catalog[
-        filtered_catalog["genres"].apply(
-            lambda movie_genres: any(
-                genre in movie_genres for genre in selected_genres
-            )
-        )
-    ]
+if st.session_state.pop(RATING_ERROR_KEY, False):
+    st.error(RATING_ERROR)
 
-st.caption(f"{len(filtered_catalog):,} movies match")
+error_message = st.session_state.get("recommendation_error_message")
+if error_message:
+    st.warning(error_message)
 
-page_size = 15
-
-if "movie_page" not in st.session_state:
-    st.session_state.movie_page = 1
-
-current_filters = (search_query, tuple(sorted(selected_genres)))
-if st.session_state.get("movie_filters") != current_filters:
-    st.session_state.movie_filters = current_filters
-    st.session_state.movie_page = 1
-
-total_pages = max(
-    1,
-    (len(filtered_catalog) + page_size - 1) // page_size,
-)
-st.session_state.movie_page = min(st.session_state.movie_page, total_pages)
-
-
-page_start = (st.session_state.movie_page - 1) * page_size
-page_movies = filtered_catalog.iloc[page_start : page_start + page_size]
-
-if page_movies.empty:
-    st.info("No movies match your search and genre filters. Try changing or clearing them.")
-else:
-    for row_start in range(0, len(page_movies), 5):
-        card_columns = st.columns(5)
-        movie_rows = page_movies.iloc[row_start : row_start + 5].iterrows()
-
-        for column, (_, movie) in zip(card_columns, movie_rows):
-            with column.container(border=True):
-                st.image(movie["image_url"], width='stretch')
-                st.markdown(f"**{movie['title']}**")
-
-                if movie["n_ratings"] > 0:
-                    st.write(f"Average rating: {movie['mean_rating']:.2f} / 5")
-                else:
-                    st.write("No ratings yet")
-
-                movie_id = int(movie["movie_id"])
-                rating_key = f"rating_{movie_id}"
-
-                if (
-                    movie_id in st.session_state.movie_ratings
-                    and rating_key not in st.session_state
-                ):
-                    st.session_state[rating_key] = (
-                        st.session_state.movie_ratings[movie_id] - 1
-                    )
-
-                rating = st.feedback("stars", key=rating_key)
-
-                if rating is not None:
-                    st.session_state.movie_ratings[movie_id] = rating + 1
-
-                imdb_url = movie["imdb_url"]
-                if isinstance(imdb_url, str) and imdb_url:
-                    st.link_button("View on IMDb", imdb_url)
-
-ratings_payload = [
-    {"movie_id": movie_id, "rating": rating}
-    for movie_id, rating in sorted(st.session_state.movie_ratings.items())
-]
-
-_, previous_col, page_col, next_col, _ = st.columns([5, 1, 2, 1, 5])
-
-if previous_col.button(
-    "Previous",
-    disabled=st.session_state.movie_page == 1,
-):
-    st.session_state.movie_page -= 1
-    st.rerun()
-
-page_col.write(f"Page {st.session_state.movie_page} of {total_pages}")
-
-if next_col.button(
-    "Next",
-    disabled=st.session_state.movie_page == total_pages,
-):
-    st.session_state.movie_page += 1
-    st.rerun()
-
-
-# Recommendations
-ratings_count = len(ratings_payload)
-
-with st.sidebar:
-    st.header("Your recommendations")
-    st.write(f"Movies rated: **{ratings_count}**")
-    if ratings_count == 0:
-        st.caption("Rate at least one movie with the stars to get recommendations.")
-    recommend_clicked = st.button(
-        "Recommend",
-        type="primary",
-        disabled=ratings_count == 0,
-        width="stretch",
-    )
-
-if recommend_clicked and ratings_payload:
-    try:
-        with st.spinner("Finding movies you might like..."):
-            items = fetch_recommendations(ratings_payload, n=N_RECOMMENDATIONS)
-        st.session_state.recommendations = {"items": items, "fallback": False}
-    except RecommendationError:
-        items = popular_fallback(
-            catalog, [rating["movie_id"] for rating in ratings_payload], n=N_RECOMMENDATIONS
-        )
-        st.session_state.recommendations = {"items": items, "fallback": True}
-
-result = st.session_state.get("recommendations")
-
-if result:
-    catalog_by_id = catalog.set_index("movie_id")
-
-    with recommendations_area:
-        if result["fallback"]:
-            st.warning(
-                "The recommendation service is currently unavailable, so these are not "
-                "personalised. Here are some popular movies you have not rated yet."
-            )
-            st.subheader("Popular now")
-        else:
-            st.subheader("Recommended for you")
-
-        for row_start in range(0, len(result["items"]), 5):
-            card_columns = st.columns(5)
-            for column, item in zip(card_columns, result["items"][row_start : row_start + 5]):
-                with column.container(border=True):
-                    movie_id = item["movie_id"]
-                    if movie_id in catalog_by_id.index:
-                        st.image(catalog_by_id.at[movie_id, "image_url"], width="stretch")
-                    st.markdown(f"**{item['title']}**")
-                    if item.get("source") == "popular":
-                        st.caption("Popular pick")
-                    elif "score" in item:
-                        st.caption(f"Match score: {item['score']:.2f}")
-        st.divider()
+selected_page.run()
