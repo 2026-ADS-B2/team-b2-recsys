@@ -17,3 +17,4 @@ mlflow.db
 
 # Local user/rating database (S3 T1)
 db/
+build/
