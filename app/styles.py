@@ -794,7 +794,7 @@ div[data-testid="stHeading"] h1 {
 }
 
 .eyebrow { margin-bottom: 0.7rem !important; font-size: 0.92rem; }
-.page-lede { margin: 0.4rem 0 1.8rem !important; font-size: 1.2rem; line-height: 1.6; }
+[data-testid="stMarkdownContainer"] p.page-lede { margin: 0.4rem 0 1.8rem !important; font-size: 1.55rem; line-height: 1.55; }
 
 h2.rail-title {
     display: block !important;
