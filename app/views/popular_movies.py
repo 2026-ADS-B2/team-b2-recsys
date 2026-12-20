@@ -6,6 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.card_html import rail_title_html
+from app.details_nav import DetailsNav
 from app.filter_bar import render_filter_bar
 from app.movie_card import render_movie_grid, render_poster_rail
 from app.page_header import page_header
@@ -86,8 +87,15 @@ with st.container(key="bandb_browse"):
     if page_movies.empty:
         st.info("No movies match your search, genre and year filters. Try changing or clearing them.")
     else:
-        # S3 T8: the shared movie card
-        render_movie_grid(page_movies, known_movie_ids)
+        # S3 T8: the shared movie card. The details window can go on through the whole list (not just this
+        # page) and stops at its last movie; the page behind follows it.
+        render_movie_grid(
+            page_movies, known_movie_ids,
+            nav=DetailsNav(
+                [int(movie_id) for movie_id in filtered_catalog["movie_id"]],
+                offset=page_start, wrap=False, page_key="movie_page", page_size=page_size,
+            ),
+        )
 
 
 new_page = render_pager(st.session_state.movie_page, total_pages, key_prefix="popular")

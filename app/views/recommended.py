@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.backdrops import with_backdrops
 from app.card_html import rail_title_html
+from app.details_nav import DetailsNav
 from app.filter_bar import render_filter_bar
 from app.movie_card import (
     recommendation_card_data,
@@ -25,6 +26,7 @@ from src.data.rails import genre_rails
 
 TOP_PICKS = 10
 HERO_SLIDES = 5      # the viewer's top 5 to watch: they rotate in the banner and can be skipped through
+RECOMMENDED_PAGE_SIZE = 15   # same as the default of paginate_recommendations
 GENRE_RAILS = 6      # "More <genre>" rows: the genres that appear most in this viewer's recommendations
 
 
@@ -36,25 +38,38 @@ def get_catalog():
 catalog = get_catalog()
 
 if st.session_state.pop("scroll_recommended_to_top", False):
-    st.iframe(
-        """
-        <script>
-        window.requestAnimationFrame(() => {
-            const parent = window.parent;
-            const main =
-                parent.document.querySelector('[data-testid="stMain"]') ||
-                parent.document.querySelector("section.main");
+    # after an update: back to the top and the banner back to its first pick. The little iframe that
+    # runs this lives in a hidden container (see styles.py), otherwise it shows as a white line.
+    with st.container(key="scrolljs"):
+        st.iframe(
+            """
+            <script>
+            window.requestAnimationFrame(() => {
+                const parent = window.parent;
+                const main =
+                    parent.document.querySelector('[data-testid="stMain"]') ||
+                    parent.document.querySelector("section.main");
 
-            if (main) {
-                main.scrollTo({ top: 0, behavior: "smooth" });
-            } else {
-                parent.scrollTo({ top: 0, behavior: "smooth" });
-            }
-        });
-        </script>
-        """,
-        height=1,
-    )
+                if (main) {
+                    main.scrollTo({ top: 0, behavior: "smooth" });
+                } else {
+                    parent.scrollTo({ top: 0, behavior: "smooth" });
+                }
+            });
+            // the banner remembers its slide between reruns (see hero_script_js): start again from No. 1
+            window.setTimeout(() => {
+                const parent = window.parent;
+                if (parent.__moviemapHero) {
+                    parent.__moviemapHero.i = 0;
+                    parent.__moviemapHero.last = Date.now();
+                }
+                const first = parent.document.querySelector('[class*="st-key-herobanner"] .hero-dot');
+                if (first) { first.click(); }
+            }, 400);
+            </script>
+            """,
+            height=1,
+        )
 
 result = st.session_state.get("recommendations")
 current_ratings = load_viewer_ratings()
@@ -169,6 +184,7 @@ else:
         page_items, current_page, total_pages = paginate_recommendations(
             filtered_items,
             st.session_state.get("recommended_page", 1),
+            RECOMMENDED_PAGE_SIZE,
         )
         st.session_state.recommended_page = current_page
 
@@ -185,6 +201,11 @@ else:
                 known_ids,
                 key_prefix="rec_",
                 notes=[note for _, note in cards],
+                nav=DetailsNav(
+                    [int(item["movie_id"]) for item in filtered_items],
+                    offset=(current_page - 1) * RECOMMENDED_PAGE_SIZE, wrap=False,
+                    page_key="recommended_page", page_size=RECOMMENDED_PAGE_SIZE,
+                ),
             )
 
         new_page = render_pager(

@@ -66,7 +66,8 @@ GLOBAL_CSS = """
 /* =====================================================================
    2. PAGE SHELL
    ===================================================================== */
-html { font-size: 17.5px; }
+html { font-size: 13px; scrollbar-gutter: stable; }     /* same as theme.baseFontSize in .streamlit/config.toml (13 = about 81 % of Streamlit's 16): the page looked too big. Sizes are in rem so they follow it */
+[data-testid="stMain"] { scrollbar-gutter: stable; }   /* the page does not shift sideways when the details window hides the scrollbar */
 
 .stApp,
 [data-testid="stAppViewContainer"],
@@ -80,7 +81,7 @@ html { font-size: 17.5px; }
     position: fixed;
     inset: 0 0 auto 0;
     z-index: 0;
-    height: 520px;
+    height: 37.14rem;
     pointer-events: none;
     content: "";
     background:
@@ -99,12 +100,12 @@ header[data-testid="stHeader"] {
 }
 
 .block-container {
-    max-width: 1480px;
+    max-width: 122rem;
     padding: 5rem 2rem 4rem;
 }
 
 p, label, li { color: var(--text); line-height: 1.6; }
-[data-testid="stMarkdownContainer"] p { font-size: 1rem; }
+[data-testid="stMarkdownContainer"] p { font-size: 1.08rem; }
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--muted); }
 hr { border-color: var(--line); }
 a { color: var(--sky); }
@@ -211,10 +212,10 @@ h3 { font-size: 1.5rem; font-weight: 700; }
     line-height: 1.5;
 }
 
-[data-testid="stForm"] { max-width: 560px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem; }
+[data-testid="stForm"] { max-width: 40rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem; }
 
 .guest-box {
-    max-width: 560px;
+    max-width: 40rem;
     margin: 2.2rem 0 0.8rem;
     padding: 1rem 1.2rem;
     background: var(--surface);
@@ -312,7 +313,7 @@ h3 { font-size: 1.5rem; font-weight: 700; }
 .stTextInput input::placeholder { color: var(--muted); opacity: 1; }
 
 .stProgress > div > div > div > div { background-color: var(--sky); }
-.stProgress [role="progressbar"], .stProgress > div > div > div { min-height: 10px; border-radius: 999px; }
+.stProgress [role="progressbar"], .stProgress > div > div > div { min-height: 0.71rem; border-radius: 999px; }
 
 /* =====================================================================
    7. MOVIE CARD: poster, hover panel, title, stars
@@ -334,6 +335,10 @@ h3 { font-size: 1.5rem; font-weight: 700; }
     border-radius: var(--radius);
     transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), border-color 0.35s var(--ease);
 }
+
+/* the poster grows on hover, but only the fixed-size invisible button over it takes the pointer: a growing
+   poster that covered its neighbour's edge used to make both cards flicker (the cursor "trembled") */
+.mc-poster { pointer-events: none; }
 
 .mc-poster img {
     display: block;
@@ -495,8 +500,8 @@ h2.rail-title {
 }
 
 [class*="st-key-rail_"] > * {
-    flex: 0 0 clamp(160px, 15vw, 220px) !important;
-    width: clamp(160px, 15vw, 220px) !important;
+    flex: 0 0 clamp(11.43rem, 15vw, 15.71rem) !important;
+    width: clamp(11.43rem, 15vw, 15.71rem) !important;
     min-width: 0 !important;
     scroll-snap-align: start;
 }
@@ -530,7 +535,7 @@ p.rail-card-rating {
     --hp: clamp(1.4rem, 4vw, 3rem);
     position: relative;
     isolation: isolate;
-    min-height: 480px;
+    min-height: 28rem;
     margin: 0.4rem 0 1.2rem;
     overflow: hidden;
     background: var(--surface);
@@ -590,7 +595,7 @@ p.rail-card-rating {
     transform: translateY(-50%) rotate(1.5deg);
 }
 
-.hero-copy { position: relative; z-index: 1; max-width: min(600px, 60%); margin-left: 1.6rem; }
+.hero-copy { position: relative; z-index: 1; max-width: min(42.86rem, 60%); margin-left: 1.6rem; }
 
 .hero-title {
     margin: 0.2rem 0 0.7rem !important;
@@ -651,26 +656,26 @@ p.rail-card-rating {
     position: absolute;
     top: 50%;
     z-index: 4;
-    width: 44px;
-    height: 44px;
+    width: 3.14rem;
+    height: 3.14rem;
     padding: 0 0 0.2rem;
     font-size: 1.9rem;
     transform: translateY(-50%);
 }
 .hero-prev { left: 0.7rem; }
 .hero-next { right: 0.7rem; }
-.hero-nav:hover { background: var(--surface-2); border-color: var(--accent-text); transform: translateY(-50%) scale(1.08); }
+.hero-nav:hover { background: var(--surface-2); border-color: var(--accent-text); }   /* no scale: a button that grows under the pointer makes it flicker */
 .hero-dot:hover { background: var(--surface-2); border-color: var(--accent-text); }
 .hero-dot.is-active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 
 /* the picture and the title of the shown pick are clickable (they open the details) */
 .hero-slide.is-active .hero-poster, .hero-slide.is-active .hero-title { cursor: pointer; }
 .hero-poster { transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease); }
-.hero-slide.is-active .hero-poster:hover { transform: translateY(-50%) rotate(0deg) scale(1.03); box-shadow: 0 34px 80px rgba(8, 5, 3, 0.45); }
+.hero-slide.is-active .hero-poster:hover { transform: translateY(-50%) rotate(1.5deg); box-shadow: 0 34px 80px rgba(8, 5, 3, 0.45); }
 .hero-slide.is-active .hero-title:hover { color: var(--accent-soft) !important; }
 
 /* the tiny iframe that holds the banner script takes no room */
-[class*="st-key-herojs"] { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+[class*="st-key-herojs"], [class*="st-key-scrolljs"] { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 
 [class*="st-key-herobanner"] { padding-bottom: 0; }
 
@@ -723,6 +728,22 @@ div[role="dialog"] {
 .dlg-facts div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.8rem; align-items: baseline; }
 .dlg-facts dt { color: var(--accent-soft); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .dlg-facts dd { margin: 0; color: var(--text); font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; line-height: 1.35; }
+
+.dlg-preload { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+.dlg-title {
+    margin: 0 0 0.6rem !important;
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+/* previous / next movie row at the top of the window: always one line, also on a phone */
+[class*="st-key-dlgnav"] { margin: 0 0 0.8rem; }
+[class*="st-key-dlgnav"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: 0.5rem; }
+[class*="st-key-dlgnav"] [data-testid="stColumn"] { min-width: 0; }
+[class*="st-key-dlgnav"] .stButton > button { white-space: nowrap; min-width: 0; }
+.dlg-position { margin: 0 !important; text-align: center; color: var(--muted) !important; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.08em; white-space: nowrap; }
 
 .dlg-label {
     margin: 1.1rem 0 0.35rem !important;
@@ -817,11 +838,11 @@ p.mc-note {
     align-items: center;
     justify-content: center;
     gap: 0.55rem;
-    height: 44px;
+    height: 3.14rem;
     padding: 0 1.2rem;
     font-size: 1rem;
 }
-.viewer-chip::before { content: ""; width: 9px; height: 9px; background: var(--sky); border-radius: 50%; }
+.viewer-chip::before { content: ""; width: 0.64rem; height: 0.64rem; background: var(--sky); border-radius: 50%; }
 .viewer-chip.guest {
     color: var(--sky-soft) !important;
     background: var(--sky-dim);
@@ -868,14 +889,20 @@ div[data-testid="stAlert"] svg { color: var(--sky); fill: var(--sky); }
 
 /* footer pager: centred, readable even when a button is disabled */
 [class*="st-key-pager"] { margin: 2.4rem 0 1rem; }
-[class*="st-key-pager"] .stButton > button { min-width: 9rem; white-space: nowrap; }
+[class*="st-key-pager"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: 0.5rem; }
+[class*="st-key-pager"] [data-testid="stColumn"] { min-width: 0; }
+[class*="st-key-pager"] .stButton > button { min-width: 0; white-space: nowrap; }
 [class*="st-key-pager"] .stButton > button:disabled {
     color: #CFC4B2 !important;
     opacity: 0.55;
     background: var(--surface);
     border-color: var(--line);
 }
-.pager-text { margin: 0 !important; text-align: center; font-size: 1.08rem; font-weight: 600; line-height: 44px; }
+.pager-text { margin: 0 !important; text-align: center; font-size: 1.08rem; font-weight: 600; line-height: 3.14rem; white-space: nowrap; }
+@media (max-width: 640px) {
+    [class*="st-key-pager"] .stButton > button { padding-left: 0.4rem; padding-right: 0.4rem; font-size: 0.85rem; }
+    .pager-text { font-size: 0.9rem; }
+}
 
 /* sign-in screen: centred */
 .entry-title { max-width: 18ch; margin: 0 auto 1rem !important; text-align: center; }
@@ -903,7 +930,7 @@ div[data-testid="stHeading"] h1 {
 .eyebrow { display: flex; align-items: center; gap: 0.7rem; color: var(--sky) !important; }
 .eyebrow::before {
     content: "";
-    width: 30px;
+    width: 2.14rem;
     height: 3px;
     border-radius: 2px;
     background: linear-gradient(90deg, #E8794A, var(--gold));
@@ -957,7 +984,7 @@ p.mc-note {
    ===================================================================== */
 @media (max-width: 760px) {
     .block-container { padding: 4.5rem 1rem 3rem; }
-    [class*="st-key-herobanner"] { min-height: 340px; border-radius: 18px; }
+    [class*="st-key-herobanner"] { min-height: 24.29rem; border-radius: 18px; }
     .hero-poster { display: none; }
     .hero-copy { max-width: 100%; }
     .hero-controls { right: auto; left: calc(var(--hp) + 1.6rem); bottom: calc(var(--hp) + 3.6rem); }
@@ -992,6 +1019,165 @@ p.mc-note {
     /* the banner does not rotate by itself (the script checks this too); the arrows still work */
     .hero-slide { transition: none; }
 }
+/* =====================================================================
+   14. COMPACT HEADER (more of the page visible on entering) and slim details arrows
+   ===================================================================== */
+@media (min-width: 761px) {
+    .block-container { padding-top: 3.6rem; }
+}
+p.brand { font-size: 2.1rem !important; }
+[class*="st-key-topbar"] { margin-bottom: 0.7rem; padding-bottom: 0.5rem; }
+[class*="st-key-topbar"] .stButton > button { min-height: 2.57rem; height: 2.57rem; padding: 0 1rem; font-size: 0.92rem; }
+.viewer-chip { height: 2.57rem; font-size: 0.92rem; }
+h1 { font-size: clamp(1.9rem, 3.4vw, 2.7rem); padding-bottom: 0.3rem; }
+.eyebrow { margin-bottom: 0.2rem !important; }
+
+/* details window: the round arrows sit in the top right corner, left of the close button (no room of their own) */
+[role="dialog"] { position: relative; }
+[class*="st-key-dlgnav"] {
+    position: absolute;
+    top: 0.7rem;
+    right: 3.9rem;
+    z-index: 20;
+    width: auto !important;
+    margin: 0;
+    flex-wrap: nowrap;
+}
+[class*="st-key-dlgnav"] .stButton > button {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0;
+    border-radius: 50%; font-size: 1.5rem; line-height: 1;
+}
+/* the window's own title ("Movie details") is made invisible, but keeps its place, so the header and the close button work as always;
+   the movie's title next to the poster is the heading */
+[role="dialog"] h2:not(.dlg-title) { visibility: hidden; }
+
+/* =====================================================================
+   15. COMPACT SECTION HEADINGS (title and caption on one line, less empty space around the cards)
+   ===================================================================== */
+h2.rail-title {
+    display: flex !important;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.9rem;
+    margin: 2rem 0 0.2rem !important;
+    font-size: 1.6rem !important;
+    line-height: 1.15 !important;
+}
+h2.rail-title::after { flex: 0 0 100%; margin-top: 0.5rem; }
+.rail-caption { display: inline !important; margin: 0 !important; font-size: 0.98rem; }
+[class*="st-key-banda_"] h2.rail-title, [class*="st-key-bandb_"] h2.rail-title { margin-top: 0.9rem !important; }
+[class*="st-key-banda_"], [class*="st-key-bandb_"] { margin: 1.2rem 0; padding: 0.2rem 1.4rem 0.6rem; }
+[class*="st-key-rail_"] { padding: 0.9rem 0.6rem 1rem; }
+
+/* the signed-in / guest chip keeps its look (the top bar button rules above only set its size) */
+[class*="st-key-topbar"] [class*="st-key-viewer_chip_guest"] button:disabled {
+    color: var(--sky-soft) !important;
+    background: var(--sky-dim) !important;
+    border: 1px dashed rgba(141, 184, 216, 0.6) !important;
+    border-radius: 999px;
+}
+[class*="st-key-topbar"] [class*="st-key-viewer_chip"]:not([class*="st-key-viewer_chip_guest"]) button:disabled {
+    color: var(--text) !important;
+    background: var(--surface-2) !important;
+    border: 1px solid var(--line-strong) !important;
+    border-radius: 999px;
+}
+
+/* =====================================================================
+   16. SIGN-IN SCREEN: easier to read text, signed-in chip, trailer links
+   ===================================================================== */
+/* tabs: Log in / Create account (both the older and the newer Streamlit tab markup) */
+.stTabs [data-baseweb="tab"], .stTabs [data-testid="stTab"] { padding: 0.5rem 1.2rem 0.75rem; }
+.stTabs [data-baseweb="tab"] p, .stTabs [data-testid="stTab"] p {
+    font-size: 1.3rem !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+.stTabs [aria-selected="true"] p { color: var(--sky) !important; }
+
+/* the form box: labels, fields, hints and the submit button */
+[data-testid="stForm"] { padding: 1.7rem 1.8rem 1.6rem; }
+[data-testid="stForm"] [data-testid="stWidgetLabel"] p {
+    color: var(--text);
+    font-size: 1.25rem !important;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+[data-testid="stForm"] input {
+    min-height: 3rem;
+    font-size: 1.3rem !important;
+    font-weight: 500;
+    color: var(--text) !important;
+}
+[data-testid="stForm"] [data-baseweb="input"] { min-height: 3rem; border-radius: 10px; }
+[data-testid="stForm"] [data-testid="InputInstructions"] { font-size: 0.9rem; color: var(--muted); }
+[data-testid="stForm"] [data-testid="stTooltipIcon"] svg { width: 1.1rem; height: 1.1rem; }
+[data-testid="stForm"] .stFormSubmitButton button,
+[data-testid="stForm"] [data-testid="stBaseButton-primaryFormSubmit"] { min-height: 3rem; padding: 0 1.6rem; }
+[data-testid="stForm"] .stFormSubmitButton button p,
+[data-testid="stForm"] [data-testid="stBaseButton-primaryFormSubmit"] p { font-size: 1.3rem !important; font-weight: 700; }
+[data-testid="stForm"] [data-testid="stAlert"] p { font-size: 1.05rem; }
+
+/* the "Just browsing?" note and its button */
+.guest-box { padding: 1.2rem 1.5rem; }
+.guest-box p.guest-title { font-size: 1.6rem !important; line-height: 1.2 !important; margin-bottom: 0.4rem !important; }
+.guest-box p.guest-text { font-size: 1.2rem !important; line-height: 1.55 !important; color: var(--text) !important; opacity: 0.9; }
+[class*="st-key-guest_continue"] .stButton > button { min-height: 3rem; padding: 0 1.5rem; }
+[class*="st-key-guest_continue"] .stButton > button p { font-size: 1.3rem !important; font-weight: 700; }
+
+/* the "Signed in as ..." chip: same pill as before, with its small blue dot next to the text (the guest chip keeps its dashed blue look) */
+[class*="st-key-topbar"] [class*="st-key-viewer_chip"]:not([class*="st-key-viewer_chip_guest"]) button:disabled p::before {
+    content: "";
+    display: inline-block;
+    width: 0.64rem;
+    height: 0.64rem;
+    margin-right: 0.55rem;
+    vertical-align: 0.04em;
+    background: var(--sky);
+    border-radius: 50%;
+}
+
+/* details window: "Trailer and more" sits right under the poster */
+.dlg-label-trailer { margin-top: 1rem !important; }
+[role="dialog"] .stLinkButton { width: 100%; }
+[role="dialog"] .stLinkButton > a { display: flex; width: 100%; justify-content: center; white-space: nowrap; }
+
+/* =====================================================================
+   17. TOP 5 BANNER: space above the "Synopsis and trailer" button, smaller number buttons
+   ===================================================================== */
+@media (min-width: 761px) {
+    /* the chip ("Good match") no longer touches the button below it */
+    .hero-slide { padding-bottom: calc(var(--hp) + 4.9rem); }
+}
+@media (max-width: 760px) {
+    .hero-chips { margin-bottom: 0.4rem; }
+}
+.hero-dot {
+    min-width: 36px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 0.5rem;
+    font-size: 0.9rem;
+}
+.hero-controls { gap: 0.35rem; }
+
+/* =====================================================================
+   18. SECTION HEADINGS: a thin divider between the title and its subtitle, subtitle a little quieter
+   ===================================================================== */
+h2.rail-title { align-items: center; column-gap: 0.2rem; }
+h2.rail-title .rail-caption {
+    padding-left: 1rem;
+    margin-left: 0.6rem !important;
+    border-left: 1px solid var(--line-strong);
+    color: var(--muted) !important;
+    font-size: 0.92rem !important;
+    font-weight: 500;
+    line-height: 1.25;
+}
+@media (max-width: 640px) {
+    h2.rail-title .rail-caption { padding-left: 0; margin-left: 0 !important; border-left: 0; }
+}
+
 """
 
 

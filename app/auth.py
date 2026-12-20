@@ -24,6 +24,7 @@ ACCOUNT_STATE_KEYS = (
     "movie_page",
     "movie_filters",
     "onboarding_complete",
+    "_details_nav",
 )
 
 LOGIN_ERROR = "Invalid username or password."
@@ -141,7 +142,7 @@ def render_entry_screen() -> None:
             "Your ratings will disappear when you close this tab.</p></div>",
             unsafe_allow_html=True,
         )
-        if st.button("Continue as guest"):
+        if st.button("Continue as guest", key="guest_continue"):
             _start_guest_session()
             st.rerun()
 
