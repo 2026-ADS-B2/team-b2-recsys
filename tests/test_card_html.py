@@ -75,3 +75,25 @@ def test_hero_slide_uses_the_backdrop_when_there_is_one_and_the_poster_otherwise
     assert 'class="hero-bg" src="https://x/poster.jpg"' in hero_slide_html(movie, None, 0, 1)
     with_backdrop = hero_slide_html({**movie, "backdrop_url": "https://x/wide.jpg"}, None, 0, 1)
     assert 'class="hero-bg hero-backdrop" src="https://x/wide.jpg"' in with_backdrop
+
+
+def test_movie_without_poster_gets_a_drawn_card_with_its_title():
+    from urllib.parse import unquote
+
+    from app.card_html import has_poster, poster_src
+    from src.data.catalog import PLACEHOLDER_IMAGE
+
+    assert not has_poster(None) and not has_poster("") and not has_poster(PLACEHOLDER_IMAGE)
+    assert has_poster("https://img/x.jpg")
+    movie = {"title": "Matrix, The", "year": 1999, "image_url": PLACEHOLDER_IMAGE}
+    src = poster_src(movie)
+    assert src.startswith("data:image/svg+xml")
+    assert "The" in unquote(src) and "1999" in unquote(src)
+    assert poster_src({"image_url": "https://img/x.jpg"}) == "https://img/x.jpg"
+
+
+def test_drawn_poster_cannot_break_out_of_the_markup():
+    from app.card_html import poster_html
+
+    html = poster_html({"title": 'A "<b>x</b>" & <script>', "year": 2000, "image_url": None})
+    assert "<script>" not in html and '"<b>' not in html

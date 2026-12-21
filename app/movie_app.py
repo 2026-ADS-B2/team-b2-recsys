@@ -15,6 +15,7 @@ from app.onboarding_screen import (
 )
 from app.ratings_state import load_viewer_ratings
 from app.refresh import refresh_recommendations
+from app.scroll import scroll_to_top_once_per_viewer
 from app.styles import apply_global_styles
 from app.topbar import render_topbar
 from src.data.catalog import load_catalog
@@ -35,6 +36,7 @@ setup_database()
 # S3 T3: show the log in / register screen until the viewer has logged in.
 # `viewer` is {"type": "account", "user_id", "username"}.
 viewer = require_viewer()
+scroll_to_top_once_per_viewer(viewer)     # the sign-in screen was scrolled down: open the next one at its title
 
 
 @st.cache_data

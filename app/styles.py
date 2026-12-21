@@ -1178,6 +1178,44 @@ h2.rail-title .rail-caption {
     h2.rail-title .rail-caption { padding-left: 0; margin-left: 0 !important; border-left: 0; }
 }
 
+/* =====================================================================
+   19. NO DIMMING WHILE THE APP RERUNS
+   ===================================================================== */
+/* While a rerun takes a moment (rating a movie, changing page) Streamlit fades everything that is not drawn
+   again yet to a third of its opacity, so the whole page looks blurred and flickers. Keep it as it is. */
+[data-stale="true"], [data-testid="stElementContainer"][data-stale="true"],
+[data-testid="stMain"] [data-stale="true"] { opacity: 1 !important; transition: none !important; }
+
+/* =====================================================================
+   20. FILTER BAR: several chosen genres / decades wrap onto more lines instead of hiding the earlier ones
+   ===================================================================== */
+/* Streamlit keeps a multi-select on ONE line (fixed height, sideways scroll), so with three or four chips the
+   first ones were cut off. Let the box grow and the chips flow to the next line. (The first selector of each
+   pair is the current Streamlit markup, the second one the older BaseWeb markup.) */
+[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [role="group"],
+[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 44px;           /* as tall as the search box and the Clear button: the row is aligned at the top */
+    align-items: flex-start !important;
+}
+[class*="st-key-filterbar"] [data-testid="stMultiSelectTagsContainer"],
+[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:first-child {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    row-gap: 4px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+[class*="st-key-filterbar"] [data-testid="stMultiSelectTagsContainer"] input { min-width: 4.5rem; }
+/* the clear-all cross and the arrow stay at the top of the box, level with the first row of chips */
+[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [role="group"] > :not([data-testid="stMultiSelectTagsContainer"]) {
+    align-self: flex-start;
+    margin-top: 13px;
+}
+
 """
 
 

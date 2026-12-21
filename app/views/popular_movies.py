@@ -95,6 +95,7 @@ with st.container(key="bandb_browse"):
                 [int(movie_id) for movie_id in filtered_catalog["movie_id"]],
                 offset=page_start, wrap=False, page_key="movie_page", page_size=page_size,
             ),
+            scroll_anchor=".st-key-bandb_browse",
         )
 
 

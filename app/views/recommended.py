@@ -206,6 +206,7 @@ else:
                     offset=(current_page - 1) * RECOMMENDED_PAGE_SIZE, wrap=False,
                     page_key="recommended_page", page_size=RECOMMENDED_PAGE_SIZE,
                 ),
+                scroll_anchor=".st-key-bandb_all",
             )
 
         new_page = render_pager(
