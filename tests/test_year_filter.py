@@ -133,14 +133,15 @@ def shown_titles(at):
     ]
 
 
-def pick_year(at, key, year):
-    at.selectbox(key=key).set_value(year)
+def pick_year(at, key, *years):
+    """Choose these years / decades in the year multi-select (an empty call clears it)."""
+    at.multiselect(key=key).set_value([str(year) for year in years])
     return at.run()
 
 
 def test_popular_movies_page_filters_by_year_with_genre_and_search(fake_catalog):
     at = page("popular_movies", movie_ratings={})
-    assert at.selectbox(key="popular_year").options == ["All years", "2010", "2001", "1999"]
+    assert at.multiselect(key="popular_year").options == ["2010s", "2000s", "1990s", "2010", "2001", "1999"]
 
     at = pick_year(at, "popular_year", 1999)
     assert shown_titles(at) == ["Alien Star", "Love Story", "Funny Fight"]
@@ -149,13 +150,13 @@ def test_popular_movies_page_filters_by_year_with_genre_and_search(fake_catalog)
     at = at.run()
     assert shown_titles(at) == ["Funny Fight"]
 
-    at = pick_year(at, "popular_year", "All years")        # clearing the year
+    at = pick_year(at, "popular_year")        # clearing the year
     assert shown_titles(at) == ["Funny Day", "Funny Fight", "Love Day"]
 
 
 def test_rated_by_you_offers_only_years_of_rated_movies(fake_catalog):
     at = page("logged_movies", movie_ratings={2: 4, 6: 3, 7: 5})
-    assert at.selectbox(key="logged_year").options == ["All years", "2010", "2001"]
+    assert at.multiselect(key="logged_year").options == ["2010s", "2000s", "2010", "2001"]
 
     at = pick_year(at, "logged_year", 2001)
     assert shown_titles(at) == ["Funny Day"]                 # "Night Scream" has no year
@@ -170,7 +171,7 @@ def test_recommended_filters_the_current_recommendations_by_year(fake_catalog):
         "ratings": {1: 5},
     }
     at = page("recommended", movie_ratings={1: 5}, recommendations=result)
-    assert at.selectbox(key="recommended_year").options == ["All years", "2010", "1999"]
+    assert at.multiselect(key="recommended_year").options == ["2010s", "1990s", "2010", "1999"]
 
     at = pick_year(at, "recommended_year", 1999)
     assert shown_titles(at) == ["Funny Fight", "Love Story"]
@@ -192,5 +193,78 @@ def test_a_selected_year_that_left_the_list_is_reset(fake_catalog):
     at = at.run()
 
     assert not at.exception
-    assert at.selectbox(key="logged_year").value == "All years"
+    assert at.multiselect(key="logged_year").value == []
     assert shown_titles(at) == ["Funny Day"]
+
+
+# --- decades ----------------------------------------------------------------------------------
+
+def test_decade_choices_are_the_decades_with_movies_newest_first():
+    from src.data.movie_filters import available_decades, decade_of
+
+    assert available_decades(make_catalog()["year"]) == [2010, 2000, 1990]
+    assert available_decades([None, np.nan, pd.NA]) == []
+    assert decade_of(1994) == (1990, 1999)
+    assert decade_of(2000) == (2000, 2009)
+
+
+def test_a_selected_decade_keeps_every_movie_from_that_decade():
+    from src.data.movie_filters import decade_of
+
+    catalog = make_catalog()
+    assert ids(filter_movies(catalog, year=decade_of(1999))) == [1, 3, 4]
+    assert ids(filter_movies(catalog, year=decade_of(2005))) == [2, 5]          # 2001 is in the 2000s
+    assert ids(filter_movies(catalog, year=(2000, 2019))) == [2, 5, 7]          # any range works
+    assert year_matches(pd.NA, (1990, 1999)) is False                          # unknown year: hidden
+    assert year_matches(1990, (1990, 1999)) and year_matches(1999, (1990, 1999))
+    assert not year_matches(2000, (1990, 1999))
+
+
+def test_a_decade_combines_with_the_other_filters():
+    from src.data.movie_filters import decade_of
+
+    assert ids(filter_movies(make_catalog(), genres=["Comedy"], year=decade_of(1999))) == [4]
+
+
+def test_popular_movies_page_filters_by_decade(fake_catalog):
+    at = page("popular_movies", movie_ratings={})
+
+    at = pick_year(at, "popular_year", "1990s")
+    assert sorted(shown_titles(at)) == ["Alien Star", "Funny Fight", "Love Story"]
+
+    at = pick_year(at, "popular_year", "2000s")                    # 2001 movies only: 2010 is in the 2010s
+    assert sorted(shown_titles(at)) == ["Funny Day", "Sad Story"]
+
+    at = pick_year(at, "popular_year")
+    assert len(shown_titles(at)) == len(MOVIES)                    # all of them again, also the one with no year
+
+
+# --- several choices at once -------------------------------------------------------------------
+
+def test_several_decades_and_years_match_any_of_them():
+    from src.data.movie_filters import decade_of
+
+    catalog = make_catalog()
+    both = frozenset({decade_of(1999), decade_of(2010)})                       # the 1990s and the 2010s
+    assert ids(filter_movies(catalog, year=both)) == [1, 3, 4, 7]
+    mixed = frozenset({decade_of(1999), 2001})                                  # a decade and a single year
+    assert ids(filter_movies(catalog, year=mixed)) == [1, 2, 3, 4, 5]
+    assert year_matches(pd.NA, both) is False                                   # unknown year: hidden
+
+
+def test_year_choices_can_be_searched_and_parsed():
+    from app.year_filter import parse_choice, year_options
+
+    assert year_options([2010, 2001, 1999]) == ["2010s", "2000s", "1990s", "2010", "2001", "1999"]
+    assert parse_choice("1990s") == (1990, 1999)
+    assert parse_choice("1999") == 1999
+
+
+def test_popular_movies_page_accepts_several_year_choices(fake_catalog):
+    at = page("popular_movies", movie_ratings={})
+
+    at = pick_year(at, "popular_year", "1990s", "2000s")
+    assert sorted(shown_titles(at)) == ["Alien Star", "Funny Day", "Funny Fight", "Love Story", "Sad Story"]
+
+    at = pick_year(at, "popular_year", "1990s", "2010")                        # a decade plus one single year
+    assert sorted(shown_titles(at)) == ["Alien Star", "Funny Fight", "Love Day", "Love Story"]

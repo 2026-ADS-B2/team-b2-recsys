@@ -1178,6 +1178,14 @@ h2.rail-title .rail-caption {
     h2.rail-title .rail-caption { padding-left: 0; margin-left: 0 !important; border-left: 0; }
 }
 
+/* =====================================================================
+   19. NO DIMMING WHILE THE APP RERUNS
+   ===================================================================== */
+/* While a rerun takes a moment (rating a movie, changing page) Streamlit fades everything that is not drawn
+   again yet to a third of its opacity, so the whole page looks blurred and flickers. Keep it as it is. */
+[data-stale="true"], [data-testid="stElementContainer"][data-stale="true"],
+[data-testid="stMain"] [data-stale="true"] { opacity: 1 !important; transition: none !important; }
+
 /* onboarding progress line */
 .stProgress [data-testid="stMarkdownContainer"] p {
     font-family: "Source Sans", "Source Sans Pro", "Source Sans 3", sans-serif !important;
@@ -1220,7 +1228,6 @@ h2.rail-title .rail-caption {
 }
 [class*="st-key-filterbar"] .stButton > button,
 [class*="st-key-onboarding_continue"] .stButton > button { min-height: 3rem; height: 3rem; }
-
 """
 
 def apply_global_styles():

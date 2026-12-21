@@ -46,11 +46,31 @@ def available_years(years: Iterable) -> list[int]:
     return sorted({y for y in map(movie_year, years) if y is not None}, reverse=True)
 
 
-def year_matches(year, selected: int | None) -> bool:
-    """True if no year is selected or the movie has exactly that (known) year."""
+def decade_of(year: int) -> tuple[int, int]:
+    """The first and last year of the decade a year belongs to: 1994 -> (1990, 1999)."""
+    start = int(year) // 10 * 10
+    return (start, start + 9)
+
+
+def available_decades(years: Iterable) -> list[int]:
+    """The first year of every decade that has a known year in this list, newest first (2010, 2000, 1990...)."""
+    return sorted({decade_of(y)[0] for y in map(movie_year, years) if y is not None}, reverse=True)
+
+
+def year_matches(year, selected) -> bool:
+    """True if no year is selected, or the movie's (known) year fits the selection.
+
+    `selected` is None (no filter), one year (int), one decade as (first_year, last_year), or a set of
+    those (several choices at once: the movie matches if it fits any of them). A movie with an unknown
+    year never matches a selection."""
     if selected is None:
         return True
-    return movie_year(year) == int(selected)
+    known = movie_year(year)
+    if isinstance(selected, (set, frozenset, list)):
+        return known is not None and any(year_matches(known, choice) for choice in selected)
+    if isinstance(selected, tuple):
+        return known is not None and int(selected[0]) <= known <= int(selected[1])
+    return known == int(selected)
 
 
 def genre_matches(genres, selected: Iterable[str]) -> bool:

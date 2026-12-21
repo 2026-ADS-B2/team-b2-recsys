@@ -84,8 +84,11 @@ def show_saved_stars(widget_key: str, movie_id: int, session=None) -> int | None
     session = session if session is not None else st.session_state
     saved = session.get("movie_ratings", {}).get(movie_id)
     shown = saved - 1 if saved else None
-    if session.get(widget_key) != shown:
-        session[widget_key] = shown       # allowed: the widget is not drawn yet in this run
+    # Always assign, even when the value looks equal: after the viewer changed page the widget is created
+    # again from scratch, and a value that merely "was already there" is not sent to the browser, so the
+    # stars came back empty. An explicit assignment is always sent (allowed: the widget is not drawn yet).
+    if shown is not None or widget_key in session:      # an unrated movie with no value yet needs nothing
+        session[widget_key] = shown
     return shown
 
 

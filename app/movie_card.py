@@ -35,6 +35,7 @@ from app.card_html import (  # noqa: F401  (re-exported: other modules and tests
 from app.details_nav import DetailsNav
 from app.movie_details import open_movie_details
 from app.ratings_state import apply_star_change, show_saved_stars
+from app.scroll import SCROLL_TO_LIST_KEY, scroll_to_element
 
 RATING_ERROR_KEY = "_card_rating_error"
 RATING_ERROR = "Your rating could not be saved. Please try again."
@@ -199,19 +200,27 @@ def _details_nav(movies, wrap: bool) -> DetailsNav | None:
 
 def render_movie_grid(
     movies, known_movie_ids=None, key_prefix: str = "", per_row: int = 5, notes=None,
-    nav: DetailsNav | None = None,
+    nav: DetailsNav | None = None, scroll_anchor: str | None = None,
 ) -> None:
     """Draw movies (a DataFrame or a list of dicts) as rows of shared cards.
 
     `notes` is an optional list with one extra line per movie (or None).
     `nav` is the whole list these cards are a page of (ids, where this page starts, the page counter),
     so the details window can go on past the page; without it the window moves among the cards shown.
+    `scroll_anchor` is the CSS selector of the section that holds this list (its title included): after the
+    pager changes page, the section starts right under the top bar. Without it the first card is used.
     """
     if isinstance(movies, pd.DataFrame):
         movies = [row for _, row in movies.iterrows()]
     notes = notes if notes is not None else [None] * len(movies)
     reserve_note = any(notes)
     nav = nav or _details_nav(movies, wrap=False)
+    # the viewer just changed page with the pager: start at the first movie of this page
+    wants_scroll = st.session_state.pop(SCROLL_TO_LIST_KEY, False) and len(movies) > 0
+    scroll_to_element(
+        (scroll_anchor or f".st-key-mcard_{key_prefix}{_card_id(dict(movies[0]).get('movie_id'))}")
+        if wants_scroll else None
+    )
     for row_start in range(0, len(movies), per_row):
         columns = st.columns(per_row)
         row = zip(movies[row_start : row_start + per_row], notes[row_start : row_start + per_row])

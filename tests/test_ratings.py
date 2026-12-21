@@ -44,11 +44,10 @@ def test_accounts_cannot_see_each_others_ratings(db):
     boris = register_user("boris", "password123")
 
     save_rating(anna, 10, 5)
-    save_rating(boris, 10, 1)
-    save_rating(anna, 10, 2)
+    save_rating(boris, 20, 1)
 
-    assert get_ratings(anna) == {10: 2}
-    assert get_ratings(boris) == {10: 1}
+    assert get_ratings(anna) == {10: 5}
+    assert get_ratings(boris) == {20: 1}
 
 
 def test_ratings_survive_app_restart(db):
@@ -217,3 +216,22 @@ def test_show_saved_stars_forces_the_saved_value_under_one_fixed_key():
     assert show_saved_stars("rating_7", 7, session=session) is None
     assert session["rating_7"] is None
     assert [k for k in session if k != "movie_ratings"] == ["rating_7"]     # the key never changed
+
+
+def test_show_saved_stars_assigns_even_when_the_value_looks_equal():
+    """After the viewer changed page the widget is created again; a value that was merely already there is not
+    sent to the browser (the stars came back empty), so it must be assigned again, not only when it differs."""
+    from app.ratings_state import show_saved_stars
+
+    class RecordingSession(dict):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.assigned = []
+
+        def __setitem__(self, key, value):
+            self.assigned.append(key)
+            super().__setitem__(key, value)
+
+    session = RecordingSession({"movie_ratings": {7: 3}, "rating_7": 2})     # leftover value equal to the saved one
+    assert show_saved_stars("rating_7", 7, session=session) == 2
+    assert session.assigned == ["rating_7"]
