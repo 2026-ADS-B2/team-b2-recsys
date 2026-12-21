@@ -51,8 +51,7 @@ def render_filter_bar(
     first_draw = f"{prefix}_title_search" not in st.session_state
     with st.container(key=f"filterbar_{prefix}"):
         widths = [3.0, 3.0, 2.3] + ([1.8] if sort_options else []) + [1.1]
-        # "top": when several chosen genres wrap onto more lines the box grows downwards; with "center" the
-        # search box, the year box and the Clear button slid down with it and the bar looked broken
+        # All controls are one control high, so the row is aligned at the top
         columns = st.columns(widths, vertical_alignment="top")
         query = columns[0].text_input(
             "Search by title",
