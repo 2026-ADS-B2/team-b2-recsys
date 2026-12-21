@@ -1228,7 +1228,6 @@ h2.rail-title .rail-caption {
 }
 [class*="st-key-filterbar"] .stButton > button,
 [class*="st-key-onboarding_continue"] .stButton > button { min-height: 3rem; height: 3rem; }
-
 """
 
 def apply_global_styles():
