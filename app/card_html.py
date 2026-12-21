@@ -5,7 +5,9 @@ Every value that comes from the data is escaped with `html.escape` before it goe
 so a title like `Tom & Jerry <3` cannot break a card.
 """
 import re
+import textwrap
 from html import escape
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -82,6 +84,56 @@ def poster_url(url) -> str:
     return PLACEHOLDER_IMAGE if is_missing(url) else str(url)
 
 
+def has_poster(url) -> bool:
+    """True for a real poster; false when it is missing or only the generic "No poster" placeholder."""
+    return not is_missing(url) and bool(str(url).strip()) and "placehold.co" not in str(url)
+
+
+def _wrap_title(title: str, width: int = 15, max_lines: int = 5) -> list[str]:
+    lines = textwrap.wrap(title, width=width, break_long_words=True) or [""]
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1][: width - 1].rstrip() + "\u2026"
+    return lines
+
+
+def poster_src(movie: dict) -> str:
+    """What goes in the `src` of a poster image: the real poster, or - when the movie has none - a small
+    drawn card (title and year on the app's dark background), made here as an SVG, so it works offline, has
+    the right 2:3 shape and shows WHICH movie it is, instead of a generic grey "No poster" picture."""
+    url = movie.get("image_url")
+    if has_poster(url):
+        return str(url)
+    title = normalize_title(movie.get("title")) or "Untitled"
+    year = year_text(movie.get("year"))
+    lines = _wrap_title(title)
+    first_y = 215 - (len(lines) - 1) * 17
+    text = "".join(
+        f'<text x="150" y="{first_y + 34 * i}" text-anchor="middle" font-family="Georgia,serif" '
+        f'font-size="26" font-weight="700" fill="#F6EFE3">{escape(line)}</text>'
+        for i, line in enumerate(lines)
+    )
+    year_text_svg = (
+        f'<text x="150" y="{first_y + 34 * len(lines) + 6}" text-anchor="middle" font-family="Arial,sans-serif" '
+        f'font-size="18" fill="#B9AE9B">{escape(year)}</text>' if year else ""
+    )
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#34291F"/><stop offset="1" stop-color="#1F1913"/></linearGradient></defs>'
+        '<rect width="300" height="450" fill="url(#g)"/>'
+        '<rect x="14" y="14" width="272" height="422" rx="10" fill="none" stroke="#D9663A" stroke-opacity=".55" '
+        'stroke-width="2"/>'
+        '<g fill="none" stroke="#D9663A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="120" y="70" width="60" height="44" rx="6"/><path d="M120 86h60M134 70l-8 16M152 70l-8 16M170 70l-8 16"/>'
+        '</g>'
+        f'{text}{year_text_svg}'
+        '<text x="150" y="410" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" '
+        'letter-spacing="2" fill="#8C8170">NO POSTER AVAILABLE</text></svg>'
+    )
+    return "data:image/svg+xml;charset=utf-8," + quote(svg, safe="/:;=,' ()")
+
+
 def imdb_link(url):
     """The IMDb URL, or None when the movie has no IMDb id."""
     return None if is_missing(url) else str(url)
@@ -108,7 +160,7 @@ def poster_html(movie: dict, note: str | None = None) -> str:
     open the details), so nothing appears twice. It is hidden from screen readers; the card's own
     text and the details button carry the information."""
     title = escape(normalize_title(movie.get("title"), movie.get("year")))
-    poster = escape(poster_url(movie.get("image_url")), quote=True)
+    poster = escape(poster_src(movie), quote=True)
     genres = escape(", ".join(movie_genres(movie.get("genres"))[:MAX_OVERLAY_GENRES]))
     lines = []
     if genres:
@@ -155,7 +207,7 @@ def hero_slide_html(movie: dict, note: str | None, index: int, total: int) -> st
     title, meta line, rating and a chip. Uses the poster that is already in the catalog.
     The first slide starts as `is-active`; the script of `hero_script_js` moves that class around."""
     title = escape(normalize_title(movie.get("title")))   # the year is in the meta line
-    poster = escape(poster_url(movie.get("image_url")), quote=True)
+    poster = escape(poster_src(movie), quote=True)
     backdrop = None if is_missing(movie.get("backdrop_url")) else escape(str(movie["backdrop_url"]), quote=True)
     meta = escape(meta_line(movie))
     rating = escape(rating_summary(movie.get("mean_rating"), movie.get("n_ratings")))

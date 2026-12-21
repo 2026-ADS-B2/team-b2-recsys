@@ -12,13 +12,14 @@ from typing import NamedTuple
 import streamlit as st
 
 from app.genre_filter import genre_select
-from app.year_filter import ALL_YEARS, year_select
+from app.scroll import scroll_to_element
+from app.year_filter import year_select
 
 
 class Filters(NamedTuple):
     query: str
     genres: list[str]
-    year: int | None
+    year: "frozenset | int | tuple[int, int] | None"
     sort_by: str | None
 
     @property
@@ -34,7 +35,7 @@ class Filters(NamedTuple):
 def _clear(prefix: str) -> None:
     st.session_state[f"{prefix}_title_search"] = ""
     st.session_state[f"{prefix}_genres"] = []
-    st.session_state[f"{prefix}_year"] = ALL_YEARS
+    st.session_state[f"{prefix}_year"] = []
 
 
 def render_filter_bar(
@@ -45,9 +46,13 @@ def render_filter_bar(
 ) -> Filters:
     """Draw the bar and return the current values (see `Filters`)."""
     sort_by = None
+    # The key is gone when the viewer comes back from another page (Streamlit forgets widgets that were not
+    # drawn), so that counts as a first draw and does not scroll.
+    first_draw = f"{prefix}_title_search" not in st.session_state
     with st.container(key=f"filterbar_{prefix}"):
-        widths = [3.2, 3.2, 1.4] + ([1.8] if sort_options else []) + [1.1]
-        columns = st.columns(widths, vertical_alignment="bottom")
+        widths = [3.0, 3.0, 2.3] + ([1.8] if sort_options else []) + [1.1]
+        # All controls are one control high, so the row is aligned at the top
+        columns = st.columns(widths, vertical_alignment="top")
         query = columns[0].text_input(
             "Search by title",
             key=f"{prefix}_title_search",
@@ -74,4 +79,14 @@ def render_filter_bar(
             width="stretch",
             help="Remove the search, genre and year filters",
         )
+
+    # Changing a filter changes what is under the bar (the banner and carousels above or below it come and
+    # go, the list gets shorter or longer), and the browser then leaves the page at a random height.
+    # Keep the bar itself where the viewer is looking: right under the top bar.
+    signature_key = f"_filterbar_signature_{prefix}"
+    changed = not first_draw and st.session_state.get(signature_key) != filters.signature
+    st.session_state[signature_key] = filters.signature
+    scroll_to_element(
+        f".st-key-filterbar_{prefix}" if changed else None, key="scrolljs_filter", only_if_hidden=True
+    )
     return filters

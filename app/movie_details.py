@@ -25,7 +25,7 @@ from app.card_html import (
     is_missing,
     meta_line,
     normalize_title,
-    poster_url,
+    poster_src,
     rating_summary,
 )
 from app.details_nav import can_step, page_for_index, position_text, step_index
@@ -206,7 +206,7 @@ def _details_body(movie: dict, known_movie_ids) -> None:
     title = normalize_title(movie.get("title"))
     # the posters of the neighbouring movies are loaded in advance by the browser (invisible images)
     preload = "".join(
-        f'<img src="{escape(poster_url(m.get("image_url")), quote=True)}" alt="" loading="eager">' for m in neighbours
+        f'<img src="{escape(poster_src(m), quote=True)}" alt="" loading="eager">' for m in neighbours
     )
     _arrows(nav if neighbours else None)
     details = load_details(movie)
@@ -214,7 +214,7 @@ def _details_body(movie: dict, known_movie_ids) -> None:
     poster_col, info_col = st.columns([2, 3], gap="large")
     with poster_col:
         st.markdown(
-            f'<img class="dlg-poster" src="{escape(poster_url(movie.get("image_url")), quote=True)}" '
+            f'<img class="dlg-poster" src="{escape(poster_src(movie), quote=True)}" '
             f'alt="Poster for {escape(title)}">',
             unsafe_allow_html=True,
         )
