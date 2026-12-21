@@ -794,7 +794,7 @@ div[data-testid="stHeading"] h1 {
 }
 
 .eyebrow { margin-bottom: 0.7rem !important; font-size: 0.92rem; }
-.page-lede { margin: 0.4rem 0 1.8rem !important; font-size: 1.2rem; line-height: 1.6; }
+[data-testid="stMarkdownContainer"] p.page-lede { margin: 0.4rem 0 1.8rem !important; font-size: 1.55rem; line-height: 1.55; }
 
 h2.rail-title {
     display: block !important;
@@ -1186,38 +1186,50 @@ h2.rail-title .rail-caption {
 [data-stale="true"], [data-testid="stElementContainer"][data-stale="true"],
 [data-testid="stMain"] [data-stale="true"] { opacity: 1 !important; transition: none !important; }
 
-/* =====================================================================
-   20. FILTER BAR: several chosen genres / decades wrap onto more lines instead of hiding the earlier ones
-   ===================================================================== */
-/* Streamlit keeps a multi-select on ONE line (fixed height, sideways scroll), so with three or four chips the
-   first ones were cut off. Let the box grow and the chips flow to the next line. (The first selector of each
-   pair is the current Streamlit markup, the second one the older BaseWeb markup.) */
-[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [role="group"],
-[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
-    height: auto !important;
-    max-height: none !important;
-    min-height: 44px;           /* as tall as the search box and the Clear button: the row is aligned at the top */
-    align-items: flex-start !important;
+/* onboarding progress line */
+.stProgress [data-testid="stMarkdownContainer"] p {
+    font-family: "Source Sans", "Source Sans Pro", "Source Sans 3", sans-serif !important;
+    font-size: 1.3rem !important;
 }
-[class*="st-key-filterbar"] [data-testid="stMultiSelectTagsContainer"],
-[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:first-child {
-    flex-wrap: wrap !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-    row-gap: 4px;
-    padding-top: 4px;
-    padding-bottom: 4px;
+
+/* filter bar and its buttons: one font, one size, faded until hovered */
+[class*="st-key-filterbar"] input,
+[class*="st-key-filterbar"] input::placeholder,
+[class*="st-key-filterbar"] [data-baseweb="select"],
+[class*="st-key-filterbar"] [data-baseweb="select"] *,
+[class*="st-key-filterbar"] .stButton > button p,
+[class*="st-key-onboarding_continue"] .stButton > button p {
+    font-family: "Source Sans", "Source Sans Pro", "Source Sans 3", sans-serif !important;
+    font-size: 1.1rem !important;
+    font-weight: 400 !important;
 }
-[class*="st-key-filterbar"] [data-testid="stMultiSelectTagsContainer"] input { min-width: 4.5rem; }
-/* the clear-all cross and the arrow stay at the top of the box, level with the first row of chips */
-[class*="st-key-filterbar"] [data-testid="stMultiSelect"] [role="group"] > :not([data-testid="stMultiSelectTagsContainer"]) {
-    align-self: flex-start;
-    margin-top: 13px;
+[class*="st-key-filterbar"] input,
+[class*="st-key-filterbar"] input::placeholder,
+[class*="st-key-filterbar"] [data-baseweb="select"] *,
+[class*="st-key-filterbar"] .stButton > button p { color: var(--muted) !important; }
+
+[class*="st-key-filterbar"] [data-baseweb="input"],
+[class*="st-key-filterbar"] [data-baseweb="select"] > div,
+[class*="st-key-filterbar"] .stButton > button {
+    opacity: 0.7;
+    transition: opacity 0.3s ease;
 }
+[class*="st-key-filterbar"] [data-baseweb="input"]:hover,
+[class*="st-key-filterbar"] [data-baseweb="input"]:focus-within,
+[class*="st-key-filterbar"] [data-baseweb="select"] > div:hover,
+[class*="st-key-filterbar"] [data-baseweb="select"] > div:focus-within,
+[class*="st-key-filterbar"] .stButton > button:hover { opacity: 1; }
+
+/* fields and buttons the same height, text centred */
+[class*="st-key-filterbar"] [data-baseweb="input"],
+[class*="st-key-filterbar"] [data-baseweb="select"] > div {
+    min-height: 3rem;
+    align-items: center;
+}
+[class*="st-key-filterbar"] .stButton > button,
+[class*="st-key-onboarding_continue"] .stButton > button { min-height: 3rem; height: 3rem; }
 
 """
-
 
 def apply_global_styles():
     """Inject the app stylesheet (call once at the top of the main script)."""
